@@ -1,6 +1,5 @@
 #include "Repository/VenueRepository.h"
-#include "Repository/VenueRepositoryInternal.h"
-
+#include "VenueRepositoryInternal.h"
 VenueRepository::VenueRepository(FileManager& fileManager)
     : file_manager_(fileManager) {}
 bool VenueRepository::loadFacilities(

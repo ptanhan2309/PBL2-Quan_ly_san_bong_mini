@@ -1,5 +1,5 @@
 #include "Repository/VenueRepository.h"
-#include "Repository/VenueRepositoryInternal.h"
+#include "VenueRepositoryInternal.h"
 #include <cstdio>
 #include <filesystem>
 
