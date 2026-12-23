@@ -55,6 +55,21 @@ test-core:
 	$(CXX) $(CXXFLAGS) tests/core/test_id_generator.cpp -o $(BUILD_DIR)/test_id_generator$(EXE_EXT)
 	$(BUILD_DIR)/test_id_generator$(EXE_EXT)
 
+# Target độc lập đến khi các khai báo trong AVLTree.h được cài thân hàm.
+test-avl-tree:
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/core/test_avl_tree.cpp -o $(BUILD_DIR)/test_avl_tree$(EXE_EXT)
+	$(BUILD_DIR)/test_avl_tree$(EXE_EXT)
+
+test-schedule-index:
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/core/test_schedule_index.cpp \
+		src/Repository/ScheduleIndex.cpp src/Core/DateTime.cpp \
+		src/features/Booking/Booking.cpp src/features/Booking/BookingDetail.cpp \
+		src/features/Tournament/Tournament.cpp \
+		-o $(BUILD_DIR)/test_schedule_index$(EXE_EXT)
+	$(BUILD_DIR)/test_schedule_index$(EXE_EXT)
+
 test-schedule-regression:
 	@mkdir -p $(BUILD_DIR)
 	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
@@ -153,4 +168,4 @@ test:
 clean:
 	rm -f $(BUILD_DIR)/*.o $(BUILD_DIR)/*.obj $(BUILD_DIR)/*.exe $(BUILD_DIR)/*.rsp
 
-.PHONY: all gui run run-gui test test-core test-booking test-customer test-customer-index test-file-manager test-venue-images test-facade test-domain test-service-responsibilities test-single-source test-task07-validation test-task08-di test-tournament clean
+.PHONY: all gui run run-gui test test-core test-avl-tree test-schedule-index test-booking test-customer test-customer-index test-file-manager test-venue-images test-facade test-domain test-service-responsibilities test-single-source test-task07-validation test-task08-di test-tournament clean

@@ -1,8 +1,8 @@
 ﻿#ifndef CUSTOMER_SERVICE_H
 #define CUSTOMER_SERVICE_H
 
-#include <map>
 #include <string>
+#include "Core/HashTable.h"
 #include "Core/LinkedList.h"
 #include "Customer/Review.h"
 
@@ -22,7 +22,9 @@ public:
     bool addOrUpdateReview(const Review& review, std::string& error);
     bool getAllReviews(LinkedList<Review>& outReviews, std::string& error) const;
     bool getAverageRatingOverall(float& outScore, std::string& error) const;
-    bool getAverageRatingsMap(std::map<std::string, float>& outMap, std::string& error) const;
+    // LÝ DO CHỌN: Caller tra cứu theo fieldId, không cần thứ tự khóa; HashTable trung bình O(1).
+    bool getAverageRatingsMap(HashTable<std::string, float>& outMap,
+                              std::string& error) const;
 
     // Khách hàng & thống kê (chống ghi nhận trùng lặp bằng bookingId)
     bool recordSuccessfulBooking(const std::string& userId, std::string& error);

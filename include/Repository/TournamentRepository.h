@@ -5,14 +5,17 @@
 #include "Tournament/Tournament.h"
 
 class FileManager;
+class VenueRepository;
 
 // LÝ DO CHỌN: TournamentRepository quản lý việc lưu trữ và truy xuất các giải đấu.
 class TournamentRepository {
 private:
     FileManager& file_manager_;
+    const VenueRepository& venue_repository_;
 
 public:
-    explicit TournamentRepository(FileManager& fileManager);
+    TournamentRepository(FileManager& fileManager,
+                         const VenueRepository& venueRepository);
 
     bool loadAll(LinkedList<Tournament>& tournaments, std::string& error) const;
     bool saveAll(const LinkedList<Tournament>& tournaments, std::string& error) const;

@@ -21,7 +21,7 @@ Facade::Facade()
       venue_repository_(file_manager_), customer_repository_(file_manager_),
       booking_repository_(venue_repository_),
       report_repository_(venue_repository_),
-      tournament_repository_(file_manager_),
+      tournament_repository_(file_manager_, venue_repository_),
       field_repository_(venue_repository_),
       account_service_(account_repository_, customer_repository_),
       venue_service_(venue_repository_), customer_service_(customer_repository_),

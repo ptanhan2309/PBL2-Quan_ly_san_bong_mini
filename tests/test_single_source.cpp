@@ -18,6 +18,7 @@
 #include "Service/VenueService.h"
 #include "Storage/FileManager.h"
 #include "Tournament/Tournament.h"
+#include "test_date_helpers.h"
 
 int main() {
     FileManager fm;
@@ -38,21 +39,24 @@ int main() {
         assert(n->data.getCustomerId() != testPhone);
 
     // Kiểm tra yêu cầu Tournament được lưu và đọc lại từ cùng một nguồn dữ liệu.
-    TournamentRepository tournRepo(fm);
     VenueRepository venueRepo(fm);
+    TournamentRepository tournRepo(fm, venueRepo);
     BookingRepository bookRepo(venueRepo);
     TournamentService tournService(tournRepo, bookRepo);
 
+    const std::string today = DateTime::today();
     Tournament t(
         "GD-SSOT", testPhone, "Giai SSOT Cup", "S5-01",
-        "20/12/2026", "22/12/2026", "Giai thu nghiem single source of truth",
+        TestDates::toDayMonthYear(TestDates::addDays(today, 1)),
+        TestDates::toDayMonthYear(TestDates::addDays(today, 3)),
+        "Giai thu nghiem single source of truth",
         TournamentStatus::REQUESTED, "", "Nguoi Dung Test", "18:00 - 20:00"
     );
     std::string outId;
     assert(tournService.guiYeuCauTaoGiai(t, outId, err));
 
     // Fresh TournamentRepository reload
-    TournamentRepository freshTournRepo(fm);
+    TournamentRepository freshTournRepo(fm, venueRepo);
     Tournament loadedT;
     assert(freshTournRepo.findById(outId, loadedT, err));
     assert(loadedT.getName() == "Giai SSOT Cup");

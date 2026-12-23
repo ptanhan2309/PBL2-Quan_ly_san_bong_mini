@@ -11,6 +11,7 @@
 #include "Account/Customer.h"
 #include "Repository/CustomerRepository.h"
 #include "Repository/TournamentRepository.h"
+#include "Repository/VenueRepository.h"
 #include "Storage/FileManager.h"
 #include "Tournament/Tournament.h"
 
@@ -277,7 +278,8 @@ int main() {
               "TR-OK|Valid|Owner|US01|2026-11-14|2026-11-15|F1|"
               "08:00-10:00|Note||2\n"
               "TR-OLD|Old|Owner|US01|2026-11-14|2026-11-15|F1\n");
-    TournamentRepository tournamentRepository(manager);
+    VenueRepository venueRepository(manager);
+    TournamentRepository tournamentRepository(manager, venueRepository);
     LinkedList<Tournament> tournaments;
     assert(tournamentRepository.loadAll(tournaments, error));
     assert(tournaments.size() == 2);

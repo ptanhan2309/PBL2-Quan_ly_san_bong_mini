@@ -4,6 +4,7 @@
 
 #include "Core/LinkedList.h"
 #include "Repository/VenueRepository.h"
+#include "Service/VenuePricingService.h"
 
 struct VenueSlotRecord {
     std::string startTime;
@@ -86,8 +87,8 @@ private:
                          const LinkedList<VenueFacilityRecord>& facilities,
                          const LinkedList<VenueFieldRecord>& fields,
                          const LinkedList<VenuePriceRecord>& prices,
-                         const LinkedList<Tournament>& tournaments,
                          LinkedList<VenueBookingRecord>& bookings,
                          std::string& id, std::string& error) const;
     const VenueRepository& repository_;
+    VenuePricingService pricing_service_;
 };

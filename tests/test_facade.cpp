@@ -4,6 +4,7 @@
 
 #include "GUI/App/Facade.h"
 #include "GUI/App/Session.h"
+#include "test_date_helpers.h"
 
 int main() {
     std::cout << "=== RUNNING TASK 10 FACADE ARCHITECTURE TESTS ===" << std::endl;
@@ -45,7 +46,7 @@ int main() {
     requestedSlots.push_back("06:00 - 07:00");
     std::string legacyBookingId = "stale";
     const auto rejectedBooking = facade.datNhieuCaMoi(
-        "S5-01", "0901234567", "Test Customer", "2026-10-20",
+        "S5-01", "0901234567", "Test Customer", TestDates::isoAfterDays(1),
         requestedSlots, 5, legacyBookingId
     );
     assert(!rejectedBooking.ok);

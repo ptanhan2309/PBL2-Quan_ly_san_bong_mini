@@ -10,11 +10,12 @@
 #include "Service/TournamentService.h"
 #include "Storage/FileManager.h"
 #include "Tournament/Tournament.h"
+#include "test_date_helpers.h"
 
 int main() {
     FileManager fileManager;
-    TournamentRepository tournamentRepo(fileManager);
     VenueRepository venueRepository(fileManager);
+    TournamentRepository tournamentRepo(fileManager, venueRepository);
     BookingRepository bookingRepo(venueRepository);
     TournamentService tournamentService(tournamentRepo, bookingRepo);
 
@@ -49,9 +50,11 @@ int main() {
     assert(!err.empty());
 
     // 4. Test non-overlapping tournament on a future date
+    const std::string today = DateTime::today();
     Tournament validTournament(
         "GD-VALID", "0999888777", "Giai Hop Le", "S7-01",
-        "25/12/2026", "28/12/2026", "Test note",
+        TestDates::toDayMonthYear(TestDates::addDays(today, 1)),
+        TestDates::toDayMonthYear(TestDates::addDays(today, 4)), "Test note",
         TournamentStatus::REQUESTED, "", "Test User", "18:00 - 20:00"
     );
     assert(tournamentService.checkOverlap(validTournament, "GD-VALID", err));

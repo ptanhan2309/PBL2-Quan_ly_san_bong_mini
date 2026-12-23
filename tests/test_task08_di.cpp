@@ -12,6 +12,7 @@
 #include "Field/Field.h"
 #include "Service/FieldService.h"
 #include "Service/VenueService.h"
+#include "test_date_helpers.h"
 
 int main() {
     std::cout << "=== RUNNING TASK 08 UNIFY VENUE & FIELD ARCHITECTURE TESTS ===" << std::endl;
@@ -46,7 +47,7 @@ int main() {
     req.customerName = "Trần Văn Thuê";
     req.customerPhone = "0909876543";
     req.fieldId = "S5-05";
-    req.date = "2026-12-31";
+    req.date = TestDates::isoAfterDays(1);
     req.startTime = "08:00";
     req.durationMinutes = 60;
     std::string bId;

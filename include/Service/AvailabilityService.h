@@ -2,26 +2,22 @@
 #include <string>
 #include "Core/DateTime.h"
 #include "Core/LinkedList.h"
+#include "Repository/ScheduleIndex.h"
 #include "Repository/VenueRepository.h"
 #include "Booking/Booking.h"
 
-// A read-only, day-specific reservation index shared by availability queries
-// and booking creation. No duplication of persisted state.
+// Quy tắc dùng chung để diễn giải khoảng thời gian của booking và giải đấu.
 namespace AvailabilityService {
 struct Interval { int start; int end; std::string id; };
 inline int minutes(const std::string& time) {
-    if (!DateTime::isValidTime(time)) return -1;
-    return std::stoi(time.substr(0,2))*60 + std::stoi(time.substr(3,2));
+    return ScheduleIndex::minutes(time);
 }
 inline bool overlap(int a, int b, int c, int d) { return a < d && c < b; }
 inline bool reservesTime(TournamentStatus s) {
-    return s == TournamentStatus::CONFIRMED || s == TournamentStatus::IN_PROGRESS || s == TournamentStatus::FINISHED;
+    return ScheduleIndex::reservesTime(s);
 }
 inline bool parseInterval(const std::string& text, int& start, int& end) {
-    auto sep = text.find(" - ");
-    if (sep == std::string::npos) return false;
-    start = minutes(text.substr(0,sep)); end = minutes(text.substr(sep+3));
-    return start >= 0 && end > start;
+    return ScheduleIndex::parseInterval(text, start, end);
 }
 inline bool collectDay(const LinkedList<VenueBookingRecord>& bookings,
                        const LinkedList<Tournament>& tournaments,

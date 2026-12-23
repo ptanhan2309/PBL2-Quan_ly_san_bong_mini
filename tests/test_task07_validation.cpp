@@ -21,12 +21,14 @@
 #include "Service/VenueService.h"
 #include "Storage/FileManager.h"
 #include "Tournament/Tournament.h"
+#include "test_date_helpers.h"
 
 int main() {
     std::cout << "=== RUNNING TASK 07 FULL VALIDATION AND ID GENERATION TESTS ===" << std::endl;
 
     FileManager fm;
     std::string err;
+    const std::string today = DateTime::today();
 
     // =========================================================================
     // 1. ACCOUNT: Sinh User ID an toàn, chống trùng, kiểm tra validation
@@ -84,7 +86,7 @@ int main() {
     // Đặt vào sân INACTIVE / bảo trì (sân S5-01 là INACTIVE)
     VenueBookingRequest maintReq = pastReq;
     maintReq.fieldId = "S5-01";
-    maintReq.date = "2026-12-25";
+    maintReq.date = TestDates::addDays(today, 1);
     std::string maintBkId;
     assert(!bookingService.createBooking(maintReq, maintBkId, err));
     std::cout << "[PASS] Blocked booking on inactive/maintenance field: " << err << std::endl;
@@ -148,13 +150,14 @@ int main() {
     // 5. TOURNAMENT: Lịch giải, kiểm tra trùng lịch sân & đơn đặt sân
     // =========================================================================
     std::cout << "\n--- [6. TOURNAMENT VALIDATION & CONFLICTS] ---" << std::endl;
-    TournamentRepository tourRepo(fm);
+    TournamentRepository tourRepo(fm, venueRepo);
     TournamentService tourService(tourRepo, bookingRepo);
 
     // Ngày kết thúc trước ngày bắt đầu
     Tournament invalidDatesTour(
         "GD-ERR", "0901234567", "Giai Loi Ngay", "S5-05",
-        "28/12/2026", "20/12/2026", "Ghi chu",
+        TestDates::toDayMonthYear(TestDates::addDays(today, 9)),
+        TestDates::toDayMonthYear(TestDates::addDays(today, 1)), "Ghi chu",
         TournamentStatus::REQUESTED, "", "Chủ Giải", "08:00 - 10:00"
     );
     std::string outTId;

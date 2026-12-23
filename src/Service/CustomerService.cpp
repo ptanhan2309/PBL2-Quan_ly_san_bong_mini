@@ -1,6 +1,7 @@
 ﻿#include "Service/CustomerService.h"
 
 #include <cstdio>
+#include <utility>
 
 #include "Account/Customer.h"
 #include "Core/DateTime.h"
@@ -76,23 +77,35 @@ bool CustomerService::getAverageRatingOverall(float& outScore,
     return true;
 }
 
-bool CustomerService::getAverageRatingsMap(std::map<std::string, float>& outMap,
-                                          std::string& error) const {
+bool CustomerService::getAverageRatingsMap(
+    HashTable<std::string, float>& outMap,
+    std::string& error
+) const {
     outMap.clear();
     LinkedList<Review> list;
     if (!customer_repository_.loadAllReviews(list, error)) {
         return false;
     }
-    std::map<std::string, std::pair<float, int>> counts;
+    // LÝ DO CHỌN: Chỉ gom tổng điểm và số lượt theo fieldId; không cần thứ tự khóa.
+    HashTable<std::string, std::pair<float, int>> counts;
     for (auto* node = list.get_head(); node != nullptr; node = node->next) {
-        counts[node->data.getFieldId()].first += node->data.getRating();
-        counts[node->data.getFieldId()].second++;
+        const std::string& fieldId = node->data.getFieldId();
+        std::pair<float, int> aggregate{0.0f, 0};
+        counts.search(fieldId, aggregate);
+        aggregate.first += node->data.getRating();
+        ++aggregate.second;
+        counts.insert(fieldId, aggregate);
     }
-    for (const auto& item : counts) {
-        if (item.second.second > 0) {
-            outMap[item.first] = item.second.first / static_cast<float>(item.second.second);
+    const LinkedList<Entry<std::string, std::pair<float, int>>> aggregates =
+        counts.get_all();
+    for (auto* node = aggregates.get_head(); node != nullptr; node = node->next) {
+        const auto& item = node->data;
+        if (item.value.second > 0) {
+            outMap.insert(
+                item.key,
+                item.value.first / static_cast<float>(item.value.second));
         } else {
-            outMap[item.first] = 0.0f;
+            outMap.insert(item.key, 0.0f);
         }
     }
     return true;

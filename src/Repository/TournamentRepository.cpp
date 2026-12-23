@@ -6,6 +6,8 @@
 #include <utility>
 
 #include "Storage/FileManager.h"
+#include "Repository/ScheduleIndex.h"
+#include "Repository/VenueRepository.h"
 
 namespace {
 
@@ -51,8 +53,11 @@ bool tachSoKhongAm(const std::string& value, int& result) {
 
 }  // namespace
 
-TournamentRepository::TournamentRepository(FileManager& manager)
-    : file_manager_(manager) {}
+TournamentRepository::TournamentRepository(
+    FileManager& manager,
+    const VenueRepository& venueRepository
+)
+    : file_manager_(manager), venue_repository_(venueRepository) {}
 
 bool TournamentRepository::loadAll(LinkedList<Tournament>& tournaments,
                                    std::string& error) const {
@@ -121,6 +126,14 @@ bool TournamentRepository::loadAll(LinkedList<Tournament>& tournaments,
 
 bool TournamentRepository::saveAll(const LinkedList<Tournament>& tournaments,
                                    std::string& error) const {
+    ScheduleIndex stagedSchedule;
+    LinkedList<VenueBookingRecord> bookings;
+    if (!venue_repository_.loadBookings(bookings, error) ||
+        !venue_repository_.buildScheduleIndex(
+            bookings, tournaments, stagedSchedule, error)) {
+        return false;
+    }
+
     // LÃ DO CHá»ŒN: LinkedList ná»‘i vÃ  xuáº¥t tá»‡p dÃ²ng giáº£i Ä‘áº¥u ra táº­p tin data/tournaments.txt.
     LinkedList<std::string> lines;
     for (auto* node = tournaments.get_head(); node != nullptr; node = node->next) {
@@ -144,7 +157,11 @@ bool TournamentRepository::saveAll(const LinkedList<Tournament>& tournaments,
             std::to_string(status);
         lines.push_back(line);
     }
-    return file_manager_.writeAllLines("data/tournaments.txt", lines, error);
+    if (!file_manager_.writeAllLines("data/tournaments.txt", lines, error)) {
+        return false;
+    }
+    venue_repository_.installScheduleIndex(stagedSchedule);
+    return true;
 }
 
 bool TournamentRepository::save(const Tournament& tournament, std::string& error) {

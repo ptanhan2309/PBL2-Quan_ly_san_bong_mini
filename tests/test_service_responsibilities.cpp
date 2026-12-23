@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string>
 
+#include "Core/HashTable.h"
 #include "Core/LinkedList.h"
 #include "Storage/FileManager.h"
 #include "Repository/AccountRepository.h"
@@ -18,6 +19,7 @@
 #include "Service/ReportService.h"
 #include "Service/TournamentService.h"
 #include "Service/VenueService.h"
+#include "test_date_helpers.h"
 
 int main() {
     std::cout << "=== RUNNING TASK 11 SERVICE LAYER RESPONSIBILITY TESTS ===" << std::endl;
@@ -40,14 +42,32 @@ int main() {
     Customer customer;
     assert(custService.findCustomer("US02", customer, err));
     assert(customer.getUserId() == "US02");
-    std::cout << "[PASS] CustomerService: Customer profile lookup isolated." << std::endl;
+    HashTable<std::string, float> ratingAverages;
+    assert(custService.getAverageRatingsMap(ratingAverages, err));
+    float fieldAverage = 0.0f;
+    assert(ratingAverages.search("S5-01", fieldAverage));
+    assert(fieldAverage == 5.0f);
+    std::cout << "[PASS] CustomerService: Customer lookup and rating aggregation." << std::endl;
 
     // 3. VenueService: Single Responsibility = Facility, Hours, Matrix Pricing, Slots
     VenueRepository venueRepo(fm);
     VenueService venueService(venueRepo);
     LinkedList<VenueSlotRecord> slots;
-    assert(venueService.getSlots("S5-05", "2026-12-30", 60, slots, err));
+    const std::string bookingDate = TestDates::isoAfterDays(1);
+    assert(venueService.getSlots("S5-05", bookingDate, 60, slots, err));
     assert(slots.size() > 0);
+    LinkedList<VenueSlotRecord> facilitySlots;
+    assert(venueService.getFacilitySlots("US09", facilitySlots, err));
+    assert(facilitySlots.size() > 0);
+    std::string previousStart;
+    for (auto* node = facilitySlots.get_head();
+         node != nullptr;
+         node = node->next) {
+        if (!previousStart.empty()) {
+            assert(previousStart < node->data.startTime);
+        }
+        previousStart = node->data.startTime;
+    }
     std::cout << "[PASS] VenueService: Facility time matrix & schedule isolated." << std::endl;
 
     // 4. FieldService: Single Responsibility = Physical Field Management (CRUD, Status)
@@ -66,7 +86,7 @@ int main() {
     bReq.customerName = "Trần Văn Thuê";
     bReq.customerPhone = "0909876543";
     bReq.fieldId = "S5-05";
-    bReq.date = "2026-12-30";
+    bReq.date = bookingDate;
     bReq.startTime = "10:00";
     bReq.durationMinutes = 60;
     std::string newBkId;
@@ -85,7 +105,7 @@ int main() {
     std::cout << "[PASS] ReportService: Aggregation calculations isolated." << std::endl;
 
     // 8. TournamentService: Single Responsibility = Tournament requests and decisions
-    TournamentRepository tourRepo(fm);
+    TournamentRepository tourRepo(fm, venueRepo);
     TournamentService tourService(tourRepo, bookingRepo);
     LinkedList<Tournament> tours;
     assert(tourService.loadAllTournaments(tours, err));

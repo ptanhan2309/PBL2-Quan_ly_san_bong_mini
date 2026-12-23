@@ -7,6 +7,7 @@
 #include "Account/Customer.h"
 #include "Booking/Booking.h"
 #include "Booking/BookingDetail.h"
+#include "Core/DateTime.h"
 #include "Core/LinkedList.h"
 #include "Repository/BookingRepository.h"
 #include "Repository/CustomerRepository.h"
@@ -15,6 +16,7 @@
 #include "Service/CustomerService.h"
 #include "Service/VenueService.h"
 #include "Storage/FileManager.h"
+#include "test_date_helpers.h"
 
 // RAII Guard de bao dam toan ven du lieu file goc truoc va sau khi chay test
 class StorageBackupGuard {
@@ -71,6 +73,10 @@ void runConsistencyTests() {
     const std::string testCustId = "US02";
     const std::string testCustName = "Trần Văn Thuê";
     const std::string testCustPhone = "0909876543";
+    const std::string today = DateTime::today();
+    const std::string firstTestDate = TestDates::addDays(today, 1);
+    const std::string secondTestDate = TestDates::addDays(today, 2);
+    const std::string thirdTestDate = TestDates::addDays(today, 3);
 
     // =========================================================================
     // TEST 1: Tạo một booking thành công
@@ -83,7 +89,7 @@ void runConsistencyTests() {
         req.customerName = testCustName;
         req.customerPhone = testCustPhone;
         req.fieldId = testField;
-        req.date = "2026-11-20";
+        req.date = firstTestDate;
         req.startTime = "08:00";
         req.durationMinutes = 60;
 
@@ -117,12 +123,12 @@ void runConsistencyTests() {
         LinkedList<VenueBookingRequest> batchReqs;
         VenueBookingRequest r1;
         r1.customerId = testCustId; r1.customerName = testCustName; r1.customerPhone = testCustPhone;
-        r1.fieldId = testField; r1.date = "2026-11-21"; r1.startTime = "08:00"; r1.durationMinutes = 60;
+        r1.fieldId = testField; r1.date = secondTestDate; r1.startTime = "08:00"; r1.durationMinutes = 60;
         batchReqs.push_back(r1);
 
         VenueBookingRequest r2;
         r2.customerId = testCustId; r2.customerName = testCustName; r2.customerPhone = testCustPhone;
-        r2.fieldId = testField; r2.date = "2026-11-21"; r2.startTime = "09:00"; r2.durationMinutes = 60;
+        r2.fieldId = testField; r2.date = secondTestDate; r2.startTime = "09:00"; r2.durationMinutes = 60;
         batchReqs.push_back(r2);
 
         LinkedList<std::string> bIds;
@@ -146,10 +152,10 @@ void runConsistencyTests() {
     std::cout << "[TEST 3] Rollback batch khi ca thứ hai trùng lịch...\n";
     {
         guard.restore();
-        // Tao truoc 1 don tai 09:00 ngay 2026-11-22
+        // Tạo trước một đơn tại 09:00 ở ngày thứ ba của bộ kiểm thử.
         VenueBookingRequest preReq;
         preReq.customerId = testCustId; preReq.customerName = testCustName; preReq.customerPhone = testCustPhone;
-        preReq.fieldId = testField; preReq.date = "2026-11-22"; preReq.startTime = "09:00"; preReq.durationMinutes = 60;
+        preReq.fieldId = testField; preReq.date = thirdTestDate; preReq.startTime = "09:00"; preReq.durationMinutes = 60;
         std::string existingId, err;
         assert(bookingService.createBooking(preReq, existingId, err));
 
@@ -182,7 +188,7 @@ void runConsistencyTests() {
         firstRequest.customerName = testCustName;
         firstRequest.customerPhone = testCustPhone;
         firstRequest.fieldId = testField;
-        firstRequest.date = "2026-11-22";
+        firstRequest.date = thirdTestDate;
         firstRequest.startTime = "10:00";
         firstRequest.durationMinutes = 60;
 
@@ -210,7 +216,7 @@ void runConsistencyTests() {
         request.customerName = testCustName;
         request.customerPhone = "0900000000";
         request.fieldId = testField;
-        request.date = "2026-11-22";
+        request.date = thirdTestDate;
         request.startTime = "10:00";
         request.durationMinutes = 60;
 

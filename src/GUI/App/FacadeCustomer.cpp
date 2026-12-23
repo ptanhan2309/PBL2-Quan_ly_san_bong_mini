@@ -6,6 +6,7 @@
 #include <iostream>
 #include <sstream>
 #include "Core/DateTime.h"
+#include "Core/HashTable.h"
 #include "Field/Field.h"
 #include "GUI/App/Session.h"
 #include "GUI/App/FacadeMappers.h"
@@ -54,13 +55,14 @@ float Facade::getDiemTrungBinhToanCoSo() const {
 }
 
 std::map<std::string, float> Facade::getDiemTrungBinhTungSan() const {
-    std::map<std::string, float> result, ratings;
+    std::map<std::string, float> result;
+    HashTable<std::string, float> ratings;
     for (const auto& s : getDanhSachSanBongCuaChuSan()) result[s.maSan] = 0.0f;
     std::string err;
     if (customer_service_.getAverageRatingsMap(ratings, err)) {
         for (auto& item : result) {
-            auto it = ratings.find(item.first);
-            if (it != ratings.end()) item.second = it->second;
+            float rating = 0.0f;
+            if (ratings.search(item.first, rating)) item.second = rating;
         }
     }
     return result;
