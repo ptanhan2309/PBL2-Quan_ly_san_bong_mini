@@ -8,7 +8,9 @@ Tài liệu này mô tả code hiện tại, không phải thiết kế mục ti
 ### Abstraction
 
 - `User` định nghĩa hợp đồng trừu tượng chung cho tài khoản bằng các hàm ảo thuần túy
-  `show_menu()` và `get_account_type()`.
+  `canManageVenue()` và `canUseRenterServices()`. Facade dùng hai hàm này để kiểm tra quyền
+  cùng với mã chủ sân, mã khách hoặc số điện thoại tùy thao tác. `get_account_type()`
+  cung cấp chuỗi loại tài khoản cho việc ghi file và lưu phiên đăng nhập.
 - `Booking`, `Tournament`, `Review` mô hình hóa khái niệm nghiệp vụ thay vì để GUI thao
   tác trực tiếp lên từng trường dữ liệu.
 
@@ -23,7 +25,7 @@ Tài liệu này mô tả code hiện tại, không phải thiết kế mục ti
 ### Inheritance và polymorphism
 
 - `Owner` và `Account::Customer` kế thừa `User`, vì cả hai là loại tài khoản có thông
-  tin chung và hành vi/menu riêng.
+  tin chung nhưng có quyền quản lý cơ sở và sử dụng dịch vụ thuê sân khác nhau.
 - `AccountService` lưu tài khoản dưới dạng `shared_ptr<User>` và gọi hành vi qua kiểu cơ
   sở. `User` có virtual destructor để giải phóng đúng kiểu đối tượng dẫn xuất.
 - `Owner` chứa `FacilityConfig` bằng composition; cấu hình cơ sở không được mô hình hóa

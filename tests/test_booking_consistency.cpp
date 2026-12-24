@@ -1,4 +1,6 @@
 ﻿#include <cassert>
+#include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -18,44 +20,39 @@
 #include "Storage/FileManager.h"
 #include "test_date_helpers.h"
 
-// RAII Guard de bao dam toan ven du lieu file goc truoc va sau khi chay test
+namespace fs = std::filesystem;
+
+// LÝ DO CHỌN: Hủy và hoàn thành còn ghi thống kê khách. Mỗi lần test dùng một bản sao toàn bộ dữ liệu.
 class StorageBackupGuard {
-private:
-    std::string originalBookings_;
-    std::string originalReplace_;
-    std::string originalBackup_;
-
-    static std::string readFile(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f.is_open()) return "";
-        std::stringstream ss;
-        ss << f.rdbuf();
-        return ss.str();
-    }
-
-    static void writeFile(const std::string& path, const std::string& content) {
-        std::ofstream f(path, std::ios::binary | std::ios::trunc);
-        f << content;
-    }
+    fs::path original_ = fs::current_path();
+    fs::path temporary_ = fs::temp_directory_path() /
+        ("pbl2-booking-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 
 public:
     StorageBackupGuard() {
-        originalBookings_ = readFile("data/bookings.txt");
-        originalReplace_ = readFile("data/bookings.txt.replace");
-        originalBackup_ = readFile("data/bookings.txt.bak");
+        if (!fs::create_directory(temporary_)) throw std::runtime_error("Thư mục kiểm thử đã tồn tại.");
+        fs::copy(original_ / "data", temporary_ / "data", fs::copy_options::recursive);
+        fs::current_path(temporary_);
     }
 
     ~StorageBackupGuard() {
-        restore();
+        fs::current_path(original_);
+        std::error_code error;
+        fs::remove_all(temporary_, error);
     }
 
-    void restore() {
-        writeFile("data/bookings.txt", originalBookings_);
-        writeFile("data/bookings.txt.replace", originalReplace_);
-        writeFile("data/bookings.txt.bak", originalBackup_);
+    void restore() const {
+        const fs::path target = temporary_ / "data/bookings.txt";
+        fs::remove(target);
+        fs::copy_file(original_ / "data/bookings.txt", target);
     }
 
-    std::string currentBookings() const { return readFile("data/bookings.txt"); }
+    std::string currentBookings() const {
+        std::ifstream file("data/bookings.txt", std::ios::binary);
+        std::ostringstream contents;
+        contents << file.rdbuf();
+        return contents.str();
+    }
 };
 
 void runConsistencyTests() {
@@ -111,6 +108,28 @@ void runConsistencyTests() {
             }
         }
         assert(foundBooking && "Booking khong duoc tim thay trong kho luu tru!");
+        auto checkSaved = [&](const std::string& id, const std::string& date, const std::string& status) {
+            assert(bookingRepo.loadAll(records, err));
+            const auto* record = records.findIf([&id](const VenueBookingRecord& r) { return r.bookingId == id; });
+            assert(record && record->status == status && record->date == date);
+            assert(record->fieldId == testField && record->ownerId == "US09" && record->customerId == testCustId);
+            assert(record->customerName == testCustName && record->customerPhone == testCustPhone);
+            assert(record->startTime == "08:00" && record->endTime == "09:00");
+            assert(record->durationMinutes == 60 && record->priceVnd == 250000);
+            return *record;
+        };
+        VenueBookingRecord past = checkSaved(bookingId, firstTestDate, "CONFIRMED");
+        assert(bookingService.cancelBooking(bookingId, testCustId, err));
+        checkSaved(bookingId, firstTestDate, "CANCELLED");
+
+        // Dựng ca đã kết thúc từ dữ liệu vừa đọc để kiểm tra hoàn thành qua service.
+        past.bookingId = "TEST-COMPLETE";
+        past.date = "2001-01-01";
+        past.status = u8"Đã xác nhận";
+        records.push_back(past);
+        assert(bookingRepo.saveAll(records, err));
+        assert(bookingService.completeBooking(past.ownerId, past.bookingId, err));
+        checkSaved(past.bookingId, past.date, "COMPLETED");
         std::cout << "  -> Dat don thanh cong: " << bookingId << "\n";
     }
 

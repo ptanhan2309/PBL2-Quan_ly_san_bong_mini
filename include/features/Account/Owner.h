@@ -36,7 +36,8 @@ public:
         const std::string owner_name
     );
 
-    void show_menu() const override;
+    bool canManageVenue() const override;
+    bool canUseRenterServices() const override;
     std::string get_account_type() const override;
 
     const FacilityConfig& getFacilityConfig() const;

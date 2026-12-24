@@ -19,7 +19,7 @@ std::vector<KhachHangInfo> Facade::getDanhSachKhachHang() const { return danhSac
 
 std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan() const {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return {};
+    if (!owner || !owner->canManageVenue()) return {};
     std::unordered_map<std::string, bool> booked;
     for (const auto& b : danhSachDonDat_) if (b.ownerUserId == owner->get_user_id()) booked[b.customerId] = true;
     std::vector<KhachHangInfo> list;
@@ -77,7 +77,7 @@ std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhach(const std::string& sdt) 
     for (const auto& b : danhSachDonDat_) {
         if (b.customerId != customer.getUserId()) continue;
         if (actor->get_user_id() == customer.getUserId() ||
-            (actor->get_account_type() == "Owner" && b.ownerUserId == actor->get_user_id())) lichSu.push_back(b);
+            (actor->canManageVenue() && b.ownerUserId == actor->get_user_id())) lichSu.push_back(b);
     }
     return lichSu;
 }
@@ -99,7 +99,7 @@ std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhach(const std::string& sdt) cons
     for (const auto& r : danhSachDanhGia_) {
         if (r.sdt != customer.getUserId() && r.sdt != customer.get_phone_number()) continue;
         if (actor->get_user_id() == customer.getUserId()) list.push_back(r);
-        else if (actor->get_account_type() == "Owner") {
+        else if (actor->canManageVenue()) {
             for (const auto& field : danhSachSan_) if (field.maSan == r.maSan && field.ownerUserId == actor->get_user_id()) { list.push_back(r); break; }
         }
     }

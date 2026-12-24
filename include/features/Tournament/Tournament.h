@@ -65,11 +65,10 @@ public:
     void setTimeSlot(const std::string& timeSlot);
     void setNote(const std::string& note);
     void setRejectReason(const std::string& reason);
-    void setStatus(TournamentStatus status);
 
-    void confirm(const std::string& bookingId = "");
-    void reject(const std::string& reason);
-    void cancel();
+    bool confirm(const std::string& bookingId = "");
+    bool reject(const std::string& reason);
+    bool cancel();
 
     // Nghiệp vụ tự thân của Giải đấu (Rich Domain Model)
     bool isApproved() const;

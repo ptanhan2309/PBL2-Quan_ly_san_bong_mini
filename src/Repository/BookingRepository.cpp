@@ -9,7 +9,7 @@ BookingRepository::BookingRepository(VenueRepository& venueRepository)
 Booking BookingRepository::toDomain(const VenueBookingRecord& record) {
     Booking booking(record.bookingId, record.customerId, record.fieldId,
                     record.date, Booking::textToStatus(record.status),
-                    record.ownerId);
+                    record.ownerId, record.customerName, record.customerPhone);
     booking.addDetail(BookingDetail(
         record.bookingId, record.startTime, record.endTime,
         record.durationMinutes, record.priceVnd
@@ -23,6 +23,8 @@ VenueBookingRecord BookingRepository::toRecord(const Booking& booking) {
     record.fieldId = booking.getFieldId();
     record.ownerId = booking.getOwnerId();
     record.customerId = booking.getCustomerId();
+    record.customerName = booking.getCustomerName();
+    record.customerPhone = booking.getCustomerPhone();
     record.date = booking.getDate();
     record.status = Booking::statusToText(booking.getStatus());
     const auto* detail = booking.getDetails().get_head();

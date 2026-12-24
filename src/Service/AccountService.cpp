@@ -1,4 +1,4 @@
-﻿#include "Service/AccountService.h"
+#include "Service/AccountService.h"
 
 #include <cctype>
 #include <cstdio>
@@ -56,7 +56,7 @@ std::shared_ptr<User> AccountService::authenticate(const std::string& phone,
                                                    std::string& error) const {
     for (const auto& account : accounts_) {
         if (account && account->get_phone_number() == phone) {
-            if (account->get_password() == password) {
+            if (account->verifyPassword(password)) {
                 return account;
             }
             error = "Mat khau khong dung";

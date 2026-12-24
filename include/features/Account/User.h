@@ -24,12 +24,15 @@ public:
     std::string get_name() const;
     std::string get_phone_number() const;
     std::string get_password() const;
+    bool verifyPassword(const std::string& candidate) const;
 
     void rename(const std::string& new_name);
     void update_phone_number(const std::string& new_phone_number);
     void update_pw(const std::string& new_password);
 
-    virtual void show_menu() const = 0;
+    // LÝ DO CHỌN: Mỗi loại tài khoản xác định quyền qua hàm ảo; Facade kiểm tra thêm chủ sở hữu của từng bản ghi.
+    virtual bool canManageVenue() const = 0;
+    virtual bool canUseRenterServices() const = 0;
     virtual std::string get_account_type() const = 0;
 };
 #endif

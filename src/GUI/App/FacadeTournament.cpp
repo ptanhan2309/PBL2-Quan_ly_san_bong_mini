@@ -17,7 +17,7 @@ using namespace detail;
 std::vector<GiaiDauInfo> Facade::getDanhSachGiaiDau() const {
     User* owner = Session::getInstance().getUser();
     std::vector<GiaiDauInfo> list;
-    if (!owner || owner->get_account_type() != "Owner") return list;
+    if (!owner || !owner->canManageVenue()) return list;
     for (const auto& g : danhSachGiaiDau_) {
         for (const auto& f : danhSachSan_) {
             if (f.maSan == g.maSan && f.ownerUserId == owner->get_user_id()) { list.push_back(g); break; }
@@ -36,7 +36,7 @@ int Facade::getSoLuongYeuCauChoDuyet() const { return static_cast<int>(getYeuCau
 
 GiaiDauInfo* Facade::getGiaiDau(const std::string& maGiai) {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return nullptr;
+    if (!owner || !owner->canManageVenue()) return nullptr;
     for (auto& g : danhSachGiaiDau_) {
         if (g.maGiai != maGiai) continue;
         for (const auto& f : danhSachSan_) {

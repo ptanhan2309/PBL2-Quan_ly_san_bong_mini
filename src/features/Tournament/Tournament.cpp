@@ -114,24 +114,26 @@ void Tournament::setRejectReason(const std::string& reason) {
     reject_reason_ = reason;
 }
 
-void Tournament::setStatus(TournamentStatus status) {
-    status_ = status;
-}
-
-void Tournament::confirm(const std::string& bookingId) {
+bool Tournament::confirm(const std::string& bookingId) {
+    if (status_ != TournamentStatus::REQUESTED) return false;
     if (!bookingId.empty()) {
         confirmed_booking_id_ = bookingId;
     }
     status_ = TournamentStatus::CONFIRMED;
+    return true;
 }
 
-void Tournament::reject(const std::string& reason) {
+bool Tournament::reject(const std::string& reason) {
+    if (status_ != TournamentStatus::REQUESTED) return false;
     status_ = TournamentStatus::CANCELLED;
     reject_reason_ = reason;
+    return true;
 }
 
-void Tournament::cancel() {
+bool Tournament::cancel() {
+    if (status_ == TournamentStatus::FINISHED || status_ == TournamentStatus::CANCELLED) return false;
     status_ = TournamentStatus::CANCELLED;
+    return true;
 }
 
 bool Tournament::isApproved() const {

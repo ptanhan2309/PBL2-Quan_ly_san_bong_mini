@@ -24,6 +24,14 @@ int main() {
     assert(owner.allows60MinuteSlots());
 
     Customer customer("KH-01", "kh01", "123456", "Nguyen Van A", "0901112223");
+    const User& ownerUser = owner;
+    const User& renterUser = customer;
+    assert(ownerUser.canManageVenue());
+    assert(!ownerUser.canUseRenterServices());
+    assert(!renterUser.canManageVenue());
+    assert(renterUser.canUseRenterServices());
+    assert(customer.verifyPassword("123456"));
+    assert(!customer.verifyPassword("wrong"));
     customer.setStatistics(6, 4);
     assert(customer.getReliabilityRate() == 60);
     std::string error;

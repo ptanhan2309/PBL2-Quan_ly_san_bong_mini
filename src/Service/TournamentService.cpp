@@ -1,4 +1,4 @@
-﻿#include "Service/TournamentService.h"
+#include "Service/TournamentService.h"
 
 #include <cstdio>
 #include <string>
@@ -230,7 +230,7 @@ bool TournamentService::taoGiaiDauThuCong(const Tournament& tournament,
         std::snprintf(buf, sizeof(buf), "GD-%02d", nextSeq);
         g.setTournamentId(buf);
     }
-    g.setStatus(TournamentStatus::CONFIRMED);
+    g = Tournament(g.getTournamentId(), g.getRequesterUserId(), g.getName(), g.getRequestedFieldId(), g.getStartDate(), g.getEndDate(), g.getNote(), TournamentStatus::CONFIRMED, g.getConfirmedBookingId(), g.getRequesterName(), g.getTimeSlot(), g.getRejectReason());
     outId = g.getTournamentId();
     return tournament_repository_.save(g, error);
 }
@@ -284,7 +284,7 @@ bool TournamentService::guiYeuCauTaoGiai(const Tournament& tournament,
         std::snprintf(buf, sizeof(buf), "GD-%02d", nextSeq);
         g.setTournamentId(buf);
     }
-    g.setStatus(TournamentStatus::REQUESTED);
+    g = Tournament(g.getTournamentId(), g.getRequesterUserId(), g.getName(), g.getRequestedFieldId(), g.getStartDate(), g.getEndDate(), g.getNote(), TournamentStatus::REQUESTED, g.getConfirmedBookingId(), g.getRequesterName(), g.getTimeSlot(), g.getRejectReason());
     outId = g.getTournamentId();
     return tournament_repository_.save(g, error);
 }

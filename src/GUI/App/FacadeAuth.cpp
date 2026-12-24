@@ -56,8 +56,7 @@ KetQua Facade::dangKyChuSan(const std::string& hoTen, const std::string& sdt, co
 
 void Facade::moManHinhChinhChoUser(User* user, ScreenManager& sm) {
     if (!user) return;
-    std::string acc = user->get_account_type();
-    if (dynamic_cast<Owner*>(user) || acc == "Owner" || acc == u8"Chủ sân") {
+    if (user->canManageVenue()) {
         sm.replace(std::make_unique<GUI::Screens::Owner::OwnerShellScreen>());
     } else {
         sm.replace(std::make_unique<GUI::Screens::Renter::RenterShellScreen>());

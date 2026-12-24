@@ -124,13 +124,9 @@ bool BookingService::cancelBooking(const std::string& bookingId,
     if (booking != nullptr) {
 
         Booking domainBooking = BookingRepository::toDomain(*booking);
-        std::string domainErr;
-        if (!domainBooking.cancel(customerId, domainErr)) {
-            error = domainErr;
-            return false;
-        }
+        if (!domainBooking.cancel(customerId, error)) return false;
 
-        booking->status = Booking::statusToText(domainBooking.getStatus());
+        *booking = BookingRepository::toRecord(domainBooking);
         if (!booking_repository_.saveAll(bookings, error)) return false;
 
         std::string custErr;
@@ -157,19 +153,14 @@ bool BookingService::completeBooking(const std::string& requesterOwnerId,
                                      std::string& error) {
     LinkedList<VenueBookingRecord> bookings;
     if (!booking_repository_.loadAll(bookings, error)) return false;
-                                     const LinkedList<VenueBookingRecord> originalBookings = bookings;
-                                     VenueBookingRecord* booking = bookings.findIf(
-                                         [&bookingId](const VenueBookingRecord& record) {
-                                             return record.bookingId == bookingId;
-                                         });
-                                     if (booking != nullptr) {
-
-                                         Booking domainBooking = BookingRepository::toDomain(*booking);
-        std::string domainErr;
-        if (!domainBooking.canBeCompletedBy(requesterOwnerId, domainErr)) {
-            error = domainErr;
-            return false;
-        }
+    const LinkedList<VenueBookingRecord> originalBookings = bookings;
+    VenueBookingRecord* booking = bookings.findIf(
+        [&bookingId](const VenueBookingRecord& record) {
+            return record.bookingId == bookingId;
+        });
+    if (booking != nullptr) {
+        Booking domainBooking = BookingRepository::toDomain(*booking);
+        if (!domainBooking.canBeCompletedBy(requesterOwnerId, error)) return false;
 
         std::string bookingDate = booking->date;
         if (bookingDate.size() == 10 && bookingDate[2] == '/' &&
@@ -188,8 +179,8 @@ bool BookingService::completeBooking(const std::string& requesterOwnerId,
             return false;
         }
 
-        domainBooking.complete(requesterOwnerId, domainErr);
-        booking->status = Booking::statusToText(domainBooking.getStatus());
+        if (!domainBooking.complete(requesterOwnerId, error)) return false;
+        *booking = BookingRepository::toRecord(domainBooking);
         if (!booking_repository_.saveAll(bookings, error)) return false;
 
         std::string custErr;

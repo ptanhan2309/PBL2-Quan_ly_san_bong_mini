@@ -37,7 +37,7 @@ bool Facade::getKhungGioSan(const std::string& fieldId, const std::string& ngay,
 
 bool Facade::datSanTheoKhungGio(const VenueBookingRequest& req, std::string& bId, std::string& err) const {
     bId.clear(); User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_account_type() != "Customer" || req.customerId != actor->get_user_id()) {
+    if (!actor || !actor->canUseRenterServices() || req.customerId != actor->get_user_id()) {
         err = "Booking requires the current customer"; return false;
     }
     return booking_service_.createBooking(req, bId, err);
@@ -45,7 +45,7 @@ bool Facade::datSanTheoKhungGio(const VenueBookingRequest& req, std::string& bId
 
 bool Facade::datNhieuKhungGio(const LinkedList<VenueBookingRequest>& reqs, LinkedList<std::string>& bIds, std::string& err) const {
     bIds.clear(); User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_account_type() != "Customer") { err = "Customer login required"; return false; }
+    if (!actor || !actor->canUseRenterServices()) { err = "Customer login required"; return false; }
     for (auto* n = reqs.get_head(); n; n = n->next) {
         if (n->data.customerId != actor->get_user_id()) { err = "Booking owner mismatch"; return false; }
     }
@@ -55,7 +55,7 @@ bool Facade::datNhieuKhungGio(const LinkedList<VenueBookingRequest>& reqs, Linke
 bool Facade::capNhatGiaCoSo(int loaiSan, int thoiLuongPhut, const std::string& gioBatDau,
                            long long giaVnd, std::string& error) {
     User* user = Session::getInstance().getUser();
-    if (!user || user->get_account_type() != "Owner") {
+    if (!user || !user->canManageVenue()) {
         error = "Cần đăng nhập bằng tài khoản chủ sân để sửa bảng giá.";
         return false;
     }
@@ -68,14 +68,14 @@ std::vector<SanBongInfo> Facade::getDanhSachSanBong() const { return danhSachSan
 std::vector<SanBongInfo> Facade::getDanhSachSanBongCuaChuSan() const {
     User* user = Session::getInstance().getUser();
     std::vector<SanBongInfo> fields;
-    if (!user || user->get_account_type() != "Owner") return fields;
+    if (!user || !user->canManageVenue()) return fields;
     for (const auto& f : danhSachSan_) if (f.ownerUserId == user->get_user_id()) fields.push_back(f);
     return fields;
 }
 
 SanBongInfo* Facade::getSanBong(const std::string& maSan) {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return nullptr;
+    if (!owner || !owner->canManageVenue()) return nullptr;
     for (auto& s : danhSachSan_) {
         if (s.maSan == maSan && s.ownerUserId == owner->get_user_id()) return &s;
     }
@@ -86,7 +86,7 @@ KetQua Facade::taoNhieuSan(int loaiSan, int soLuong, const std::string& quyDinh,
                            std::vector<std::string>& outMaSan) {
     outMaSan.clear();
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân trước khi tạo sân."};
+    if (!owner || !owner->canManageVenue()) return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân trước khi tạo sân."};
     LinkedList<std::string> ids;
     std::string error;
     if (!field_service_.createMultipleFields(owner->get_user_id(), loaiSan, soLuong, quyDinh, ids, error)) {
@@ -126,7 +126,7 @@ KetQua Facade::toggleBaoTriSan(const std::string& maSan) {
 
 KetQua Facade::xoaSanBong(const std::string& maSan) {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân."};
+    if (!owner || !owner->canManageVenue()) return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân."};
     std::string error;
     if (!field_service_.deleteField(owner->get_user_id(), maSan, error)) return {false, error};
     refreshCache();
@@ -160,7 +160,7 @@ bool Facade::saveAnhSan(std::string& error) {
 
 KetQua Facade::uploadAnhSan(const std::string& maSan, const std::string& duongDanAnh) {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") {
+    if (!owner || !owner->canManageVenue()) {
         return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân để tải lên ảnh."};
     }
     auto* san = getSanBong(maSan);
@@ -191,7 +191,7 @@ std::string Facade::getAnhSan(const std::string& maSan) const {
 std::vector<KhungGioInfo> Facade::getDanhSachKhungGio() const {
     std::vector<KhungGioInfo> slots;
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return slots;
+    if (!owner || !owner->canManageVenue()) return slots;
     LinkedList<VenueSlotRecord> vSlots;
     std::string error;
     if (!venue_service_.getFacilitySlots(owner->get_user_id(), vSlots, error)) return slots;
@@ -207,7 +207,7 @@ std::vector<KhungGioInfo> Facade::getDanhSachKhungGio() const {
 
 KetQua Facade::sinhKhungGioTuDong(const std::string& gioMo, const std::string& gioDong, int buocPhut) {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giờ hoạt động."};
+    if (!owner || !owner->canManageVenue()) return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giờ hoạt động."};
     std::string error;
     if (!venue_service_.updateFacilityHours(owner->get_user_id(), gioMo, gioDong,
                                            buocPhut == 60, buocPhut == 90, error)) {
@@ -219,7 +219,7 @@ KetQua Facade::sinhKhungGioTuDong(const std::string& gioMo, const std::string& g
 
 int Facade::getGiaMaTran(const std::string& khungGioStr, int loaiSan) const {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return 0;
+    if (!owner || !owner->canManageVenue()) return 0;
     std::string start, end; int duration = 0;
     if (!tachKhungGio(khungGioStr, start, end, duration)) return 0;
     const auto key = std::make_tuple(owner->get_user_id(), loaiSan, duration, start);
@@ -234,7 +234,7 @@ KetQua Facade::capNhatGiaMaTran(const std::string& khungGioStr, int loaiSan, int
     int duration = 0;
     if (!tachKhungGio(khungGioStr, start, end, duration)) return {false, u8"Khung giờ hoặc thời lượng không hợp lệ."};
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giá."};
+    if (!owner || !owner->canManageVenue()) return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giá."};
     std::string error;
     if (!venue_service_.setFieldPrice(owner->get_user_id(), loaiSan, duration, start, giaMoi, error, apDungTatCaCungLoai)) {
         return {false, error};
@@ -246,7 +246,7 @@ KetQua Facade::capNhatGiaMaTran(const std::string& khungGioStr, int loaiSan, int
 std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinhTrangSlotTheoNgay(const std::string& ngay) {
     std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> maTran;
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return maTran;
+    if (!owner || !owner->canManageVenue()) return maTran;
 
     std::string error;
     int dur = venue_service_.getFacilitySlotDuration(owner->get_user_id(), error);

@@ -4,37 +4,15 @@ Booking::Booking()
     : status_(BookingStatus::PENDING), total_vnd_(0) {}
 
 Booking::Booking(const std::string& id, const std::string& customer, const std::string& field,
-                 const std::string& date, BookingStatus status, const std::string& ownerId)
+                 const std::string& date, BookingStatus status, const std::string& ownerId,
+                 const std::string& customerName, const std::string& customerPhone)
     : booking_id_(id), customer_id_(customer), field_id_(field), owner_id_(ownerId),
-      date_(date), status_(status), total_vnd_(0) {}
-
-// LÝ DO CHỌN: LinkedList tự quản lý bộ nhớ nhưng không có hàm tạo sao chép, nên sao chép mặc định
-// sẽ dùng chung các node và bị giải phóng hai lần. Vì vậy phải sao chép sâu từng BookingDetail.
-Booking::Booking(const Booking& other)
-    : booking_id_(other.booking_id_), customer_id_(other.customer_id_), field_id_(other.field_id_),
-      owner_id_(other.owner_id_), date_(other.date_), status_(other.status_),
-      total_vnd_(other.total_vnd_) {
-    other.details_.forEach([this](const BookingDetail& detail) { details_.push_back(detail); });
-}
-
-Booking& Booking::operator=(const Booking& other) {
-    if (this == &other) {
-        return *this;
-    }
-    booking_id_ = other.booking_id_;
-    customer_id_ = other.customer_id_;
-    field_id_ = other.field_id_;
-    owner_id_ = other.owner_id_;
-    date_ = other.date_;
-    status_ = other.status_;
-    total_vnd_ = other.total_vnd_;
-    details_.clear();
-    other.details_.forEach([this](const BookingDetail& detail) { details_.push_back(detail); });
-    return *this;
-}
+      date_(date), customer_name_(customerName), customer_phone_(customerPhone), status_(status), total_vnd_(0) {}
 
 const std::string& Booking::getBookingId() const { return booking_id_; }
 const std::string& Booking::getCustomerId() const { return customer_id_; }
+const std::string& Booking::getCustomerName() const { return customer_name_; }
+const std::string& Booking::getCustomerPhone() const { return customer_phone_; }
 const std::string& Booking::getFieldId() const { return field_id_; }
 const std::string& Booking::getDate() const { return date_; }
 const std::string& Booking::getOwnerId() const { return owner_id_; }
@@ -46,8 +24,6 @@ void Booking::addDetail(const BookingDetail& detail) {
     details_.push_back(detail);
     total_vnd_ += detail.getAmountVnd();
 }
-
-void Booking::setStatus(BookingStatus status) { status_ = status; }
 
 bool Booking::canBeCancelledBy(const std::string& customerId, std::string& error) const {
     if (!customer_id_.empty() && customerId != customer_id_) {

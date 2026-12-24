@@ -35,7 +35,7 @@ KetQua Facade::datNhieuCaMoi(
 ) {
     outMaDon.clear();
     User* customer = Session::getInstance().getUser();
-    if (!customer || customer->get_account_type() != "Customer" ||
+    if (!customer || !customer->canUseRenterServices() ||
         customer->get_phone_number() != sdtKhach) {
         return {false, u8"Vui lòng đăng nhập bằng đúng tài khoản người thuê."};
     }
@@ -84,7 +84,7 @@ KetQua Facade::datNhieuCaMoi(
 
 KetQua Facade::huyDonDat(const std::string& maDon, const std::string& sdtKhach) {
     User* user = Session::getInstance().getUser();
-    if (!user || user->get_account_type() != "Customer" || user->get_phone_number() != sdtKhach) {
+    if (!user || !user->canUseRenterServices() || user->get_phone_number() != sdtKhach) {
         return {false, u8"Chỉ người thuê sở hữu đơn mới được hủy."};
     }
     std::string error;
@@ -95,7 +95,7 @@ KetQua Facade::huyDonDat(const std::string& maDon, const std::string& sdtKhach) 
 
 KetQua Facade::xacNhanDaHoanThanhDon(const std::string& maDon) {
     User* owner = Session::getInstance().getUser();
-    if (!owner || owner->get_account_type() != "Owner") return {false, u8"Chỉ chủ sân mới được xác nhận hoàn tất đơn."};
+    if (!owner || !owner->canManageVenue()) return {false, u8"Chỉ chủ sân mới được xác nhận hoàn tất đơn."};
     std::string error;
     if (!booking_service_.completeBooking(owner->get_user_id(), maDon, error)) return {false, error};
     refreshCache();
@@ -105,14 +105,14 @@ KetQua Facade::xacNhanDaHoanThanhDon(const std::string& maDon) {
 std::vector<GiaiDauInfo> Facade::getGiaiDauCuaUser(const std::string& sdt) const {
     std::vector<GiaiDauInfo> ds;
     User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_account_type() != "Customer" || actor->get_phone_number() != sdt) return ds;
+    if (!actor || !actor->canUseRenterServices() || actor->get_phone_number() != sdt) return ds;
     for (const auto& g : danhSachGiaiDau_) if (g.sdtKhach == sdt || g.sdtKhach == actor->get_user_id()) ds.push_back(g);
     return ds;
 }
 
 KetQua Facade::guiYeuCauTaoGiai(const GiaiDauInfo& giaiMoi) {
     User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_account_type() != "Customer" || actor->get_phone_number() != giaiMoi.sdtKhach)
+    if (!actor || !actor->canUseRenterServices() || actor->get_phone_number() != giaiMoi.sdtKhach)
         return {false, "Tournament request requires the current customer"};
     bool available = false;
     for (const auto& field : danhSachSan_) if (field.maSan == giaiMoi.maSan && !field.dangBaoTri) available = true;
@@ -143,7 +143,7 @@ KetQua Facade::guiHoacSuaDanhGia(const std::string& sdt, const std::string& tenK
                                 const std::string& maSan, int soSao, const std::string& noiDung,
                                 const std::string& danhGiaId) {
     User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_account_type() != "Customer" || actor->get_phone_number() != sdt)
+    if (!actor || !actor->canUseRenterServices() || actor->get_phone_number() != sdt)
         return {false, "Review requires the current customer"};
     (void)tenKhach;
     Review r(danhGiaId, actor->get_user_id(), maSan, "", soSao, DateTime::today(), noiDung, actor->get_name());

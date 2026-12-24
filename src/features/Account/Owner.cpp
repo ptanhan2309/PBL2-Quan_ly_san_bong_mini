@@ -1,7 +1,5 @@
 ﻿#include "Account/Owner.h"
 
-#include <iostream>
-
 Owner::Owner(const std::string& user_id, const std::string& user_name, const std::string& password,
              const std::string& name, const std::string& phone_number,
              const std::string& field_name, const std::string& field_address,
@@ -11,9 +9,8 @@ Owner::Owner(const std::string& user_id, const std::string& user_name, const std
       facility_{field_name, field_address, field_rules, open_time, close_time, true, true},
       owner_name(owner_name) {}
 
-void Owner::show_menu() const {
-    std::cout << "\nMenu cho chu san\n";
-}
+bool Owner::canManageVenue() const { return true; }
+bool Owner::canUseRenterServices() const { return false; }
 
 std::string Owner::get_account_type() const { return "Owner"; }
 

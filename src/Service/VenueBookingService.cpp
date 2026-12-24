@@ -1,4 +1,6 @@
 #include "Service/VenueService.h"
+#include "Booking/Booking.h"
+#include "Repository/BookingRepository.h"
 #include "Core/DateTime.h"
 #include "Core/IdGenerator.h"
 #include "Service/AvailabilityService.h"
@@ -129,19 +131,11 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
     } else {
         bookingId = idGenerator.next();
     }
-    bookings.push_back({
-        bookingId,
-        field->fieldId,
-        field->ownerId,
-        request.customerId,
-        request.customerName,
-        request.customerPhone,
-        date,
-        request.startTime,
-        DateTime::formatMinutes(start + request.durationMinutes),
-        request.durationMinutes,
-        priceVnd,
-        "CONFIRMED"
-    });
+    Booking booking(bookingId, request.customerId, field->fieldId, date,
+                    BookingStatus::CONFIRMED, field->ownerId, request.customerName, request.customerPhone);
+    booking.addDetail(BookingDetail(bookingId, request.startTime,
+                                    DateTime::formatMinutes(start + request.durationMinutes),
+                                    request.durationMinutes, priceVnd));
+    bookings.push_back(BookingRepository::toRecord(booking));
     return true;
 }
