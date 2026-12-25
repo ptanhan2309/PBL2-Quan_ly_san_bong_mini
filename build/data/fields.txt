@@ -1,8 +1,0 @@
-F-US01-5|US01|Sân 5 người|5|ACTIVE|
-F-US01-7|US01|Sân 7 người|7|ACTIVE|
-F-US01-11|US01|Sân 11 người|11|ACTIVE|
-F-US06-5|US06|Sân 5 người|5|ACTIVE|
-F-US06-7|US06|Sân 7 người|7|ACTIVE|
-F-US06-11|US06|Sân 11 người|11|ACTIVE|
-S7-01|US01|Sân 7 số 01|7|ACTIVE|1. Vui lòng mang giày thể thao chuyên dụng (đế cao su TF hoặc IC). 2. Nghiêm cấm hút thuốc lá và mang kẹo cao su vào mặt sân cỏ. 3. Có mặt trước giờ thi đấu 10 phút để nhận sân đúng lịch. 4. Giữ gìn vệ sinh chung và bảo quản trang thiết bị bóng, lưới.
-S7-02|US01|Sân 7 số 02|7|ACTIVE|1. Vui lòng mang giày thể thao chuyên dụng (đế cao su TF hoặc IC). 2. Nghiêm cấm hút thuốc lá và mang kẹo cao su vào mặt sân cỏ. 3. Có mặt trước giờ thi đấu 10 phút để nhận sân đúng lịch. 4. Giữ gìn vệ sinh chung và bảo quản trang thiết bị bóng, lưới.

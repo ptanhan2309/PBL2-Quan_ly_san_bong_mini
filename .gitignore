@@ -1,11 +1,10 @@
-# Đầu ra biên dịch trong build/, giữ nguyên các tệp dữ liệu mẫu hiện có.
-/build/*.o
-/build/*.obj
-/build/*.exe
-/build/*.rsp
+# Đầu ra build. Giữ thư mục để Makefile có thể tạo response file.
+/build/*
+!/build/.gitkeep
 
-# Tệp cấu hình sinh bởi Dear ImGui.
+# Tệp cấu hình ImGui, nhật ký và bản sao sinh khi ghi dữ liệu.
 /imgui.ini
-
-# File tạm khi FileManager ghi dữ liệu theo cách thay thế nguyên tử.
+*.log
+*.bak
+*.replace
 *.tmp.*
