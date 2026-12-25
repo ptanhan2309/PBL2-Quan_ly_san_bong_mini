@@ -2,6 +2,7 @@
 #include "Repository/VenueRepository.h"
 #include "Booking/Booking.h"
 
+#include <charconv>
 #include <sstream>
 
 #include "Account/Customer.h"
@@ -23,20 +24,78 @@ void tachTruong(const std::string& line, LinkedList<std::string>& tokens) {
     }
 }
 
-bool parseCustomer(const LinkedList<std::string>& parts, Customer& customer) {
-    const std::string* id = layTruong(parts, 0);
-    const std::string* userName = layTruong(parts, 1);
-    const std::string* password = layTruong(parts, 2);
-    const std::string* name = layTruong(parts, 3);
-    const std::string* phone = layTruong(parts, 4);
+int docSoLuot(const std::string* value, int macDinh) {
+    if (!value || value->empty()) return macDinh;
+
+    int result = 0;
+    const char* end = value->data() + value->size();
+    const auto parsed = std::from_chars(value->data(), end, result);
+    return parsed.ec == std::errc{} && parsed.ptr == end && result >= 0
+        ? result : macDinh;
+}
+
+bool parseCustomer(const LinkedList<std::string>& parts, size_t offset,
+                   Customer& customer) {
+    const std::string* id = layTruong(parts, offset);
+    const std::string* userName = layTruong(parts, offset + 1);
+    const std::string* password = layTruong(parts, offset + 2);
+    const std::string* name = layTruong(parts, offset + 3);
+    const std::string* phone = layTruong(parts, offset + 4);
     if (!id || !userName || !password || !name || !phone) return false;
 
     customer = Customer(*id, *userName, *password, *name, *phone);
-    const std::string* bookingCount = layTruong(parts, 5);
-    const std::string* cancelCount = layTruong(parts, 6);
-    customer.setStatistics(bookingCount ? std::stoi(*bookingCount) : 0,
-                           cancelCount ? std::stoi(*cancelCount) : 0);
+    customer.setStatistics(docSoLuot(layTruong(parts, offset + 5), 0),
+                           docSoLuot(layTruong(parts, offset + 6), 0));
     return true;
+}
+
+void hopNhatHoSoKhach(const LinkedList<std::string>& customerLines,
+                      const LinkedList<std::string>& accountLines,
+                      LinkedList<Customer>& customers) {
+    HashTable<std::string, Customer> accounts;
+    LinkedList<std::string> accountIds;
+    LinkedList<std::string> parts;
+    for (const auto* node = accountLines.get_head(); node; node = node->next) {
+        tachTruong(node->data, parts);
+        const auto* kind = layTruong(parts, 0);
+        Customer account;
+        if (kind && *kind == "CUSTOMER" && parseCustomer(parts, 1, account) &&
+            !accounts.contains(account.getUserId())) {
+            accounts.insert(account.getUserId(), account);
+            accountIds.push_back(account.getUserId());
+        }
+    }
+
+    for (const auto* node = customerLines.get_head(); node; node = node->next) {
+        tachTruong(node->data, parts);
+        Customer customer;
+        if (!parseCustomer(parts, 0, customer)) continue;
+
+        // LÝ DO CHỌN: Tài khoản giữ thông tin mới nhất, hồ sơ khách giữ thống kê.
+        const auto* account = accounts.find(customer.getUserId());
+        if (account) {
+            customer = *account;
+            customer.setStatistics(
+                docSoLuot(layTruong(parts, 5), account->getBookingCount()),
+                docSoLuot(layTruong(parts, 6), account->getCancelCount()));
+            accounts.remove(customer.getUserId());
+        }
+        customers.push_back(customer);
+    }
+
+    for (const auto* node = accountIds.get_head(); node; node = node->next) {
+        const auto* account = accounts.find(node->data);
+        if (account) customers.push_back(*account);
+    }
+}
+
+HashTable<std::string, Customer> taoChiMucKhach(const LinkedList<Customer>& customers) {
+    HashTable<std::string, Customer> index;
+    for (const auto* node = customers.get_head(); node; node = node->next) {
+        index.insert(node->data.getUserId(), node->data);
+        index.insert(node->data.get_phone_number(), node->data);
+    }
+    return index;
 }
 
 const std::string* layTruong(const LinkedList<std::string>& tokens, size_t index) {
@@ -71,43 +130,11 @@ void CustomerRepository::loadCustomerIndex() const {
     const bool accountsLoaded = file_manager_.readAllLines(
         "data/accounts.txt", accountLines, accountError);
 
-    HashTable<std::string, Customer> newIndex;
-    if (customersLoaded) {
-        for (auto* node = customerLines.get_head(); node != nullptr; node = node->next) {
-            LinkedList<std::string> parts;
-            tachTruong(node->data, parts);
-            Customer customer;
-            if (parseCustomer(parts, customer)) {
-                newIndex.insert(customer.getUserId(), customer);
-                newIndex.insert(customer.get_phone_number(), customer);
-            }
-        }
-    }
-
-    if (accountsLoaded) {
-        for (auto* node = accountLines.get_head(); node != nullptr; node = node->next) {
-            LinkedList<std::string> parts;
-            tachTruong(node->data, parts);
-            const std::string* kind = layTruong(parts, 0);
-            if (!kind || *kind != "CUSTOMER") continue;
-
-            LinkedList<std::string> customerParts;
-            for (std::size_t i = 1; i < static_cast<std::size_t>(parts.size()); ++i) {
-                const std::string* part = layTruong(parts, i);
-                if (part) customerParts.push_back(*part);
-            }
-            Customer customer;
-            if (!parseCustomer(customerParts, customer)) continue;
-            if (!newIndex.contains(customer.getUserId())) {
-                newIndex.insert(customer.getUserId(), customer);
-            }
-            if (!newIndex.contains(customer.get_phone_number())) {
-                newIndex.insert(customer.get_phone_number(), customer);
-            }
-        }
-    }
-
-    customer_index_ = std::move(newIndex);
+    LinkedList<Customer> customers;
+    if (!customersLoaded) customerLines.clear();
+    if (!accountsLoaded) accountLines.clear();
+    hopNhatHoSoKhach(customerLines, accountLines, customers);
+    customer_index_ = taoChiMucKhach(customers);
     customer_file_error_ = std::move(customerError);
     account_file_error_ = std::move(accountError);
     customer_index_loaded_ = customersLoaded && accountsLoaded;
@@ -139,79 +166,22 @@ bool CustomerRepository::findCustomerByUserId(const std::string& userId,
 bool CustomerRepository::loadAllCustomers(LinkedList<Customer>& out, std::string& error) const {
     out.clear();
     customer_index_loaded_ = false;
-    // LÃ DO CHá»ŒN: LinkedList náº¡p danh sÃ¡ch khÃ¡ch hÃ ng tá»« táº­p tin customers.txt tuáº§n tá»±.
-    LinkedList<std::string> lines;
-    if (!file_manager_.readAllLines("data/customers.txt", lines, error)) {
-        customer_index_loaded_ = false;
+    LinkedList<std::string> customerLines;
+    if (!file_manager_.readAllLines("data/customers.txt", customerLines, error)) {
         return false;
     }
-    for (auto* node = lines.get_head(); node != nullptr; node = node->next) {
-        LinkedList<std::string> parts;
-        tachTruong(node->data, parts);
-        if (parts.size() < 7) continue;
-        const std::string* id = layTruong(parts, 0);
-        const std::string* uName = layTruong(parts, 1);
-        const std::string* pwd = layTruong(parts, 2);
-        const std::string* name = layTruong(parts, 3);
-        const std::string* phone = layTruong(parts, 4);
-        const std::string* bCount = layTruong(parts, 5);
-        const std::string* cCount = layTruong(parts, 6);
-        if (id && uName && pwd && name && phone) {
-            Customer c(*id, *uName, *pwd, *name, *phone);
-            int bc = bCount ? std::stoi(*bCount) : 0;
-            int cc = cCount ? std::stoi(*cCount) : 0;
-            c.setStatistics(bc, cc);
-            out.push_back(c);
-        }
-    }
 
-    // Náº¡p thÃªm khÃ¡ch hÃ ng tá»« accounts.txt náº¿u chÆ°a cÃ³ trong customers.txt
-    LinkedList<std::string> accLines;
+    LinkedList<std::string> accountLines;
     const bool accountsLoaded =
-        file_manager_.readAllLines("data/accounts.txt", accLines, error);
+        file_manager_.readAllLines("data/accounts.txt", accountLines, error);
+    if (!accountsLoaded) accountLines.clear();
+    hopNhatHoSoKhach(customerLines, accountLines, out);
     if (accountsLoaded) {
-        for (auto* node = accLines.get_head(); node != nullptr; node = node->next) {
-            LinkedList<std::string> parts;
-            tachTruong(node->data, parts);
-            if (parts.size() < 8) continue;
-            const std::string* kind = layTruong(parts, 0);
-            if (!kind || *kind != "CUSTOMER") continue;
-            const std::string* id = layTruong(parts, 1);
-            const std::string* uName = layTruong(parts, 2);
-            const std::string* pwd = layTruong(parts, 3);
-            const std::string* name = layTruong(parts, 4);
-            const std::string* phone = layTruong(parts, 5);
-            const std::string* bCount = layTruong(parts, 6);
-            const std::string* cCount = layTruong(parts, 7);
-
-            bool existed = false;
-            for (auto* cNode = out.get_head(); cNode != nullptr; cNode = cNode->next) {
-                if (id && cNode->data.getUserId() == *id) {
-                    existed = true;
-                    break;
-                }
-            }
-            if (!existed && id && uName && pwd && name && phone) {
-                Customer c(*id, *uName, *pwd, *name, *phone);
-                int bc = bCount ? std::stoi(*bCount) : 0;
-                int cc = cCount ? std::stoi(*cCount) : 0;
-                c.setStatistics(bc, cc);
-                out.push_back(c);
-            }
-        }
-    }
-    if (accountsLoaded) {
-        HashTable<std::string, Customer> newIndex;
-        for (auto* node = out.get_head(); node != nullptr; node = node->next) {
-            newIndex.insert(node->data.getUserId(), node->data);
-            newIndex.insert(node->data.get_phone_number(), node->data);
-        }
-        customer_index_ = std::move(newIndex);
+        customer_index_ = taoChiMucKhach(out);
         customer_file_error_.clear();
         account_file_error_.clear();
         customer_index_loaded_ = true;
     } else {
-        customer_index_loaded_ = false;
         account_file_error_ = error;
     }
     return true;

@@ -142,7 +142,9 @@ void ProfileScreen::renderFormThongTin() {
             auto kq = GUI::App::Facade::getInstance().capNhatThongTinUser(sdtBanDau_, formHoTen_, formSDT_);
             if (kq.ok) {
                 reloadViewModel();
+                Widgets::ToastThanhCong(u8"Đã cập nhật thông tin hồ sơ.");
             } else {
+                Widgets::ToastLoi(kq.loi);
             }
         }
     });
@@ -213,7 +215,9 @@ void ProfileScreen::renderFormDoiMatKhau() {
                 formMatKhauCu_.clear();
                 formMatKhauMoi_.clear();
                 formNhapLaiMatKhau_.clear();
+                Widgets::ToastThanhCong(u8"Đã đổi mật khẩu.");
             } else {
+                Widgets::ToastLoi(kq.loi);
             }
         }
     });

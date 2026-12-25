@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <algorithm>
+#include <cassert>
 #include <iostream>
 #include <string>
 
@@ -77,6 +78,39 @@ int main() {
     assert(!regFailShortPass.loi.empty());
     std::cout << "[PASS] Facade registration rejected short password via AccountService: "
               << regFailShortPass.loi << std::endl;
+
+    // LÝ DO CHỌN: Kiểm tra đúng luồng Hồ sơ → Đặt sân → Lịch đặt của người thuê.
+    const auto renter = facade.dangNhap("0909876543", "123456");
+    assert(renter.ok);
+    const std::string oldPhone = renter.duLieu->get_phone_number();
+    const std::string oldName = renter.duLieu->get_name();
+    const std::string newPhone = "0912345671";
+    const std::string newName = "Khách kiểm thử";
+    const auto profile = facade.capNhatThongTinUser(oldPhone, newName, newPhone);
+    assert(profile.ok);
+    const auto sessionUser = GUI::App::Session::getInstance().getUser();
+    assert(sessionUser && sessionUser->get_phone_number() == newPhone);
+
+    VenueBookingRequest request;
+    request.customerId = sessionUser->get_user_id();
+    request.customerName = newName;
+    request.customerPhone = newPhone;
+    request.fieldId = "S5-04";
+    request.date = TestDates::isoAfterDays(1);
+    request.startTime = "08:00";
+    request.durationMinutes = 60;
+
+    LinkedList<VenueBookingRequest> requests;
+    requests.push_back(request);
+    LinkedList<std::string> ids;
+    assert(facade.datNhieuKhungGio(requests, ids, err));
+    assert(ids.size() == 1);
+    const auto history = facade.getLichSuDatCuaKhach(newPhone);
+    assert(std::any_of(history.begin(), history.end(), [&](const GUI::App::DonDatSanInfo& booking) {
+        return booking.maDon == ids.get_head()->data;
+    }));
+    assert(facade.huyDonDat(ids.get_head()->data, newPhone).ok);
+    assert(facade.capNhatThongTinUser(newPhone, oldName, oldPhone).ok);
 
     std::cout << ">>> ALL TASK 10 FACADE TESTS PASSED! <<<" << std::endl;
     return 0;

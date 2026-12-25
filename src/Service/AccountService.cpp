@@ -75,7 +75,10 @@ bool AccountService::resetPassword(const std::string& phone,
         if (account && account->get_phone_number() == phone) {
             const std::string originalPassword = account->get_password();
             account->update_pw(password);
-            if (account_repository_.save(accounts_, error)) return true;
+            if (account_repository_.save(accounts_, error)) {
+                customer_repository_.invalidateCustomerIndex();
+                return true;
+            }
             account->update_pw(originalPassword);
             return false;
         }
@@ -188,7 +191,10 @@ bool AccountService::updateUser(const std::string& oldPhone,
             const std::string originalPhone = account->get_phone_number();
             account->rename(newName);
             account->update_phone_number(newPhone);
-            if (account_repository_.save(accounts_, error)) return true;
+            if (account_repository_.save(accounts_, error)) {
+                customer_repository_.invalidateCustomerIndex();
+                return true;
+            }
             account->rename(originalName);
             account->update_phone_number(originalPhone);
             return false;

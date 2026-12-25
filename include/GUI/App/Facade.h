@@ -173,10 +173,10 @@ public:
                         bool choPhepNgayQuaKhu = false) const;
     bool datSanTheoKhungGio(const VenueBookingRequest& request,
                             std::string& bookingId,
-                            std::string& error) const;
+                            std::string& error);
     bool datNhieuKhungGio(const LinkedList<VenueBookingRequest>& requests,
                           LinkedList<std::string>& bookingIds,
-                          std::string& error) const;
+                          std::string& error);
     bool capNhatGiaCoSo(int loaiSan, int thoiLuongPhut,
                         const std::string& gioBatDau, long long giaVnd,
                         std::string& error);
