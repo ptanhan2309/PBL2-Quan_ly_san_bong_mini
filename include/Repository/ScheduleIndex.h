@@ -17,6 +17,11 @@ public:
         std::string id;
     };
 
+    struct Busy {
+        int start;
+        int end;
+    };
+
     ScheduleIndex() = default;
     ~ScheduleIndex() noexcept;
 
@@ -36,6 +41,10 @@ public:
                      int start,
                      int end,
                      std::string& conflictId) const;
+
+    // Các khoảng bận của một sân trong ngày, theo giờ tăng dần. O(n).
+    void collectBusy(const std::string& fieldId, const std::string& date,
+                     LinkedList<Busy>& out) const;
 
     // LÝ DO CHỌN: Dùng chung cách diễn giải giờ và trạng thái với AvailabilityService.
     // minutes/reservesTime: O(1); parseInterval: O(k) theo độ dài chuỗi.

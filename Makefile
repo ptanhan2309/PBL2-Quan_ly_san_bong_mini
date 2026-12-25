@@ -155,6 +155,7 @@ test:
 	$(MAKE) test-booking
 	$(MAKE) test-customer
 	$(MAKE) test-customer-index
+	$(MAKE) test-suggestion
 	$(MAKE) test-domain
 	$(MAKE) test-facade
 	$(MAKE) test-file-manager
@@ -169,3 +170,9 @@ clean:
 	rm -f $(BUILD_DIR)/*.o $(BUILD_DIR)/*.obj $(BUILD_DIR)/*.exe $(BUILD_DIR)/*.rsp
 
 .PHONY: all gui run run-gui test test-core test-avl-tree test-schedule-index test-booking test-customer test-customer-index test-file-manager test-venue-images test-facade test-domain test-service-responsibilities test-single-source test-task07-validation test-task08-di test-tournament clean
+
+test-suggestion:
+	@mkdir -p $(BUILD_DIR)
+	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+	$(CXX) $(CXXFLAGS) tests/test_suggestion.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_suggestion$(EXE_EXT)
+	$(BUILD_DIR)/test_suggestion$(EXE_EXT)

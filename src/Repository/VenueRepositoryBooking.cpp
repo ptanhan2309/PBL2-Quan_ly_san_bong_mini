@@ -122,17 +122,7 @@ void VenueRepository::installScheduleIndex(ScheduleIndex& staged) const noexcept
     schedule_index_ready_ = true;
 }
 
-bool VenueRepository::checkScheduleConflict(
-    const std::string& fieldId,
-    const std::string& date,
-    int start,
-    int end,
-    bool& conflict,
-    std::string& conflictId,
-    std::string& error
-) const {
-    conflict = false;
-    conflictId.clear();
+bool VenueRepository::ensureScheduleIndex(std::string& error) const {
     if (!schedule_index_ready_) {
         LinkedList<VenueBookingRecord> bookings;
         LinkedList<Tournament> tournaments;
@@ -144,6 +134,33 @@ bool VenueRepository::checkScheduleConflict(
         }
         installScheduleIndex(staged);
     }
+    return true;
+}
+
+bool VenueRepository::getBusyIntervals(
+    const std::string& fieldId,
+    const std::string& date,
+    LinkedList<ScheduleIndex::Busy>& out,
+    std::string& error
+) const {
+    if (!ensureScheduleIndex(error)) return false;
+    error.clear();
+    schedule_index_.collectBusy(fieldId, date, out);
+    return true;
+}
+
+bool VenueRepository::checkScheduleConflict(
+    const std::string& fieldId,
+    const std::string& date,
+    int start,
+    int end,
+    bool& conflict,
+    std::string& conflictId,
+    std::string& error
+) const {
+    conflict = false;
+    conflictId.clear();
+    if (!ensureScheduleIndex(error)) return false;
     error.clear();
     conflict = schedule_index_.hasConflict(fieldId, date, start, end, conflictId);
     return true;

@@ -23,6 +23,7 @@ private:
         ScheduleIndex& staged,
         std::string& error
     ) const;
+    bool ensureScheduleIndex(std::string& error) const;
     void installScheduleIndex(ScheduleIndex& staged) const noexcept;
 
     friend class TournamentRepository;
@@ -58,6 +59,10 @@ public:
                                 bool& conflict,
                                 std::string& conflictId,
                                 std::string& error) const;
+    bool getBusyIntervals(const std::string& fieldId,
+                          const std::string& date,
+                          LinkedList<ScheduleIndex::Busy>& out,
+                          std::string& error) const;
     bool loadFieldImages(LinkedList<VenueFieldImageRecord>& records,
                          std::string& error) const;
     bool saveFieldImages(const LinkedList<VenueFieldImageRecord>& records,
