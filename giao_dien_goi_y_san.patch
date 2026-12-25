@@ -1,0 +1,215 @@
+diff --git a/include/GUI/App/Facade.h b/include/GUI/App/Facade.h
+index 62cdbf0..19f7b20 100644
+--- a/include/GUI/App/Facade.h
++++ b/include/GUI/App/Facade.h
+@@ -24,6 +24,7 @@
+ #include "Service/CustomerService.h"
+ #include "Service/FieldService.h"
+ #include "Service/ReportService.h"
++#include "Service/SuggestionService.h"
+ #include "Service/TournamentService.h"
+ #include "Service/VenueService.h"
+ #include "Storage/FileManager.h"
+@@ -162,6 +163,9 @@ public:
+                                   bool gomSanKhongNhanDat,
+                                   LinkedList<VenueFieldRecord>& fields,
+                                   std::string& error) const;
++    bool goiYKhungGio(const SuggestionRequest& request,
++                      LinkedList<SlotSuggestion>& suggestions,
++                      std::string& err) const;
+     bool getKhungGioSan(const std::string& fieldId, const std::string& ngay,
+                         int thoiLuongPhut,
+                         LinkedList<VenueSlotRecord>& slots,
+diff --git a/include/GUI/Screens/Renter/DatSanScreen.h b/include/GUI/Screens/Renter/DatSanScreen.h
+index fa22b61..586652e 100644
+--- a/include/GUI/Screens/Renter/DatSanScreen.h
++++ b/include/GUI/Screens/Renter/DatSanScreen.h
+@@ -7,6 +7,7 @@
+ #include "Core/LinkedList.h"
+ #include "GUI/App/Screen.h"
+ #include "Repository/VenueRepository.h"
++#include "Service/SuggestionService.h"
+ #include "Service/VenueService.h"
+ 
+ namespace GUI::Screens::Renter {
+@@ -32,6 +33,9 @@ private:
+     void renderBuoc4XacNhan();
+     void renderPhieuDatSan();
+     void reloadSlots();
++    void timGoiY(const std::string& startTime);
++    void renderGoiY();
++    void chonGoiY(const SlotSuggestion& suggestion);
+     void chonCoSo(const VenueFacilityRecord& facility);
+     void capNhatTongTien();
+     bool slotDangChon(const std::string& startTime) const;
+@@ -51,6 +55,9 @@ private:
+     std::string tenSanChon_;
+     std::string khungGioChon_;
+     std::string loiChonCa_;
++    std::string gioMuonDat_;  // khung đã kín mà khách vừa bấm
++    std::string loiGoiY_;
++    LinkedList<SlotSuggestion> danhSachGoiY_;
+     long long giaGoc_ = 0;
+     std::string maDonDaDat_;
+     std::string loiTaiTaiDuLieu_;
+diff --git a/src/GUI/App/FacadeVenue.cpp b/src/GUI/App/FacadeVenue.cpp
+index 1aa5bd2..900c324 100644
+--- a/src/GUI/App/FacadeVenue.cpp
++++ b/src/GUI/App/FacadeVenue.cpp
+@@ -35,6 +35,12 @@ bool Facade::getDanhSachSanTheoChuSan(const std::string& ownerId, int loaiSan, b
+ bool Facade::getKhungGioSan(const std::string& fieldId, const std::string& ngay, int thoiLuongPhut,
+                            LinkedList<VenueSlotRecord>& slots, std::string& err, bool choPhepNgayQuaKhu) const { return venue_service_.getSlots(fieldId, ngay, thoiLuongPhut, slots, err, choPhepNgayQuaKhu); }
+ 
++bool Facade::goiYKhungGio(const SuggestionRequest& request,
++                          LinkedList<SlotSuggestion>& suggestions,
++                          std::string& err) const {
++    return SuggestionService(venue_repository_).suggest(request, suggestions, err);
++}
++
+ bool Facade::datSanTheoKhungGio(const VenueBookingRequest& req, std::string& bId, std::string& err) const {
+     bId.clear(); User* actor = Session::getInstance().getUser();
+     if (!actor || !actor->canUseRenterServices() || req.customerId != actor->get_user_id()) {
+diff --git a/src/GUI/Screens/Renter/DatSanScreen.cpp b/src/GUI/Screens/Renter/DatSanScreen.cpp
+index c634fd5..b0341f3 100644
+--- a/src/GUI/Screens/Renter/DatSanScreen.cpp
++++ b/src/GUI/Screens/Renter/DatSanScreen.cpp
+@@ -110,6 +110,9 @@ void DatSanScreen::reloadViewModel() {
+ void DatSanScreen::reloadSlots() {
+     danhSachKhungGioTrong_.clear();
+     loiChonCa_.clear();
++    gioMuonDat_.clear();
++    loiGoiY_.clear();
++    danhSachGoiY_.clear();
+     if (!DateTime::isValidDate(DateTime::toIsoDate(ngayChon_))) {
+         loiTaiTaiDuLieu_ = u8"Ngày không đúng định dạng dd/MM/yyyy.";
+         cacCaDangChon_.clear();
+diff --git a/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp b/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp
+index b735c7a..dad9733 100644
+--- a/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp
++++ b/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp
+@@ -135,9 +135,11 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
+                 ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+ 
+                 ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
+-                ImGui::BeginDisabled(!slot.available || slot.past);
++                ImGui::BeginDisabled(slot.past);
+                 if (ImGui::Button(label.c_str(), ImVec2(slotWidth, 54.0f))) {
+-                    if (selected) {
++                    if (!slot.available) {
++                        timGoiY(slot.startTime);
++                    } else if (selected) {
+                         bool earlier = false, later = false;
+                         for (auto* chosen = cacCaDangChon_.get_head(); chosen; chosen = chosen->next) {
+                             earlier |= chosen->data.startTime < slot.startTime;
+@@ -176,7 +178,7 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
+                 ImGui::EndDisabled();
+                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                     if (slot.past) ImGui::SetTooltip(u8"Ca đã bắt đầu hoặc đã qua.");
+-                    else if (!slot.available) ImGui::SetTooltip(u8"Khung giờ đã được giữ chỗ.");
++                    else if (!slot.available) ImGui::SetTooltip(u8"Đã được giữ chỗ. Bấm để xem gợi ý giờ gần nhất.");
+                 }
+                 ImGui::PopStyleVar(3);
+                 ImGui::PopStyleColor(4);
+@@ -191,6 +193,8 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
+             ImGui::PopStyleColor();
+         }
+ 
++        renderGoiY();
++
+         Widgets::Card("booking_summary", u8"Tóm tắt lựa chọn", [this]() {
+             if (cacCaDangChon_.isEmpty()) ImGui::TextDisabled(u8"Chưa chọn ca. Chọn một ca trống để tiếp tục.");
+             else ImGui::TextWrapped(u8"%d ca · %s", static_cast<int>(cacCaDangChon_.size()), khungGioChon_.c_str());
+diff --git a/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp b/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp
+new file mode 100644
+index 0000000..2ff4b2e
+--- /dev/null
++++ b/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp
+@@ -0,0 +1,88 @@
++#include "GUI/Screens/Renter/DatSanScreen.h"
++
++#include <imgui.h>
++
++#include "GUI/App/Facade.h"
++#include "GUI/App/ViewFormat.h"
++#include "GUI/Theme/Theme.h"
++#include "GUI/Widgets/Button.h"
++#include "GUI/Widgets/Card.h"
++#include "GUI/Widgets/Toast.h"
++#include "Service/AvailabilityService.h"
++
++namespace GUI::Screens::Renter {
++
++using namespace GUI::App::ViewFormat;
++
++// Chỉ tìm khi khách bấm, không chạy trong mỗi frame.
++void DatSanScreen::timGoiY(const std::string& startTime) {
++    gioMuonDat_ = startTime;
++    loiGoiY_.clear();
++    danhSachGoiY_.clear();
++    const SuggestionRequest request{ownerIdChon_, maSanChon_, loaiSanChon_,
++                                    ngayChon_, startTime, thoiLuongChon_};
++    std::string error;
++    if (!GUI::App::Facade::getInstance().goiYKhungGio(request, danhSachGoiY_, error)) {
++        loiGoiY_ = error;
++    }
++}
++
++void DatSanScreen::renderGoiY() {
++    if (gioMuonDat_.empty()) return;
++
++    const SlotSuggestion* chosen = nullptr;
++    Widgets::Card("slot_suggestions", u8"Gợi ý khung giờ gần nhất", [this, &chosen]() {
++        ImGui::TextWrapped(u8"Khung %s đã kín.", gioMuonDat_.c_str());
++        if (!loiGoiY_.empty()) {
++            ImGui::TextColored(GUI::Theme::Colors::Danger, "%s", loiGoiY_.c_str());
++            return;
++        }
++        if (danhSachGoiY_.isEmpty()) {
++            ImGui::TextWrapped(u8"Không còn phương án nào lệch trong 2 tiếng. Hãy thử ngày khác.");
++            return;
++        }
++        const int wanted = AvailabilityService::minutes(gioMuonDat_);
++        for (auto* node = danhSachGoiY_.get_head(); node != nullptr; node = node->next) {
++            const SlotSuggestion& item = node->data;
++            std::string offset = u8"đúng giờ bạn chọn";
++            if (item.offsetMinutes > 0) {
++                offset = (item.startMinutes > wanted ? u8"muộn hơn " : u8"sớm hơn ") +
++                         std::to_string(item.offsetMinutes) + u8" phút";
++            }
++            const std::string label = item.fieldName + u8" · " + item.startTime +
++                " - " + item.endTime + u8" · " + dinhDangTien(item.priceVnd) +
++                u8" · " + offset + "##" + item.fieldId + item.startTime;
++            if (Widgets::NutPhu(label.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 38.0f))) {
++                chosen = &item;
++            }
++        }
++    });
++
++    // Sao chép trước khi chọn vì reloadSlots() xoá danh sách gợi ý.
++    if (chosen != nullptr) {
++        const SlotSuggestion copy = *chosen;
++        chonGoiY(copy);
++    }
++}
++
++void DatSanScreen::chonGoiY(const SlotSuggestion& suggestion) {
++    maSanChon_ = suggestion.fieldId;
++    tenSanChon_ = suggestion.fieldName;
++    cacCaDangChon_.clear();
++    reloadSlots();
++
++    // Kiểm tra lại: khung gợi ý có thể vừa bị người khác đặt.
++    for (auto* node = danhSachKhungGioTrong_.get_head(); node != nullptr; node = node->next) {
++        const VenueSlotRecord& slot = node->data;
++        if (slot.startTime == suggestion.startTime && slot.available && !slot.past) {
++            cacCaDangChon_.push_back(slot);
++            capNhatTongTien();
++            buocHienTai_ = 4;
++            return;
++        }
++    }
++    capNhatTongTien();
++    Widgets::ToastLoi(u8"Khung giờ này không còn trống, vui lòng chọn khung khác.");
++}
++
++}  // namespace GUI::Screens::Renter
