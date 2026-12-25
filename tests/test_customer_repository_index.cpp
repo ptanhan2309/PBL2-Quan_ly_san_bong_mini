@@ -39,16 +39,18 @@ int main() {
     fileManager.files["data/customers.txt"].push_back(
         "C1|user1|pass|Customer One|0900000001|2|1");
     fileManager.files["data/accounts.txt"].push_back(
-        "CUSTOMER|C1|user1|pass|Legacy Account Name|0900000088|2|1");
+        "CUSTOMER|C1|user1|pass|Current Account Name|0900000088|0|0");
 
     CustomerRepository repository(fileManager);
     Customer customer;
     std::string error;
     assert(repository.findCustomerByUserId("C1", customer, error));
-    assert(customer.get_name() == "Customer One");
-    assert(repository.findCustomerByUserId("0900000001", customer, error));
+    assert(customer.get_name() == "Current Account Name");
+    assert(customer.getBookingCount() == 2);
+    assert(customer.getCancelCount() == 1);
+    assert(!repository.findCustomerByUserId("0900000001", customer, error));
     assert(repository.findCustomerByUserId("0900000088", customer, error));
-    assert(customer.get_name() == "Legacy Account Name");
+    assert(customer.get_name() == "Current Account Name");
     assert(fileManager.readCount["data/customers.txt"] == 1);
     assert(fileManager.readCount["data/accounts.txt"] == 1);
 
@@ -70,19 +72,22 @@ int main() {
 
     fileManager.files["data/customers.txt"].clear();
     fileManager.files["data/customers.txt"].push_back(
-        "C1|user1|pass|Customer One Reloaded|0900000099|2|1");
+        "C1|user1|pass|Customer One Reloaded|0900000099|abc|3");
     fileManager.files["data/customers.txt"].push_back(
-        "C2|user2|pass|Customer Two|0900000002|0|0");
+        "C2|user2|pass|Customer Two|0900000002|99999999999999|0");
     LinkedList<Customer> reloadedCustomers;
     assert(repository.loadAllCustomers(reloadedCustomers, error));
     assert(repository.findCustomerByUserId("C1", customer, error));
-    assert(customer.get_name() == "Customer One Reloaded");
+    assert(customer.get_name() == "Current Account Name");
+    assert(customer.getBookingCount() == 2);
+    assert(customer.getCancelCount() == 3);
     assert(fileManager.readCount["data/customers.txt"] == readsAfterSave + 1);
     assert(fileManager.readCount["data/accounts.txt"] == 3);
 
     CustomerRepository reloadedRepository(fileManager);
     assert(reloadedRepository.findCustomerByUserId("C2", customer, error));
     assert(customer.get_name() == "Customer Two");
+    assert(customer.getBookingCount() == 0);
     assert(fileManager.readCount["data/customers.txt"] == readsAfterSave + 2);
     assert(fileManager.readCount["data/accounts.txt"] == 4);
 }

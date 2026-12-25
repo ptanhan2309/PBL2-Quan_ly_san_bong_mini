@@ -25,6 +25,8 @@ public:
     explicit CustomerRepository(FileManager& fileManager);
     virtual ~CustomerRepository() = default;
 
+    void invalidateCustomerIndex() { customer_index_loaded_ = false; }
+
     virtual bool findCustomerByUserId(const std::string& userId,
                                       Customer& out,
                                       std::string& error) const;
