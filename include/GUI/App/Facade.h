@@ -24,6 +24,7 @@
 #include "Service/CustomerService.h"
 #include "Service/FieldService.h"
 #include "Service/ReportService.h"
+#include "Service/SuggestionService.h"
 #include "Service/TournamentService.h"
 #include "Service/VenueService.h"
 #include "Storage/FileManager.h"
@@ -162,6 +163,9 @@ public:
                                   bool gomSanKhongNhanDat,
                                   LinkedList<VenueFieldRecord>& fields,
                                   std::string& error) const;
+    bool goiYKhungGio(const SuggestionRequest& request,
+                      LinkedList<SlotSuggestion>& suggestions,
+                      std::string& err) const;
     bool getKhungGioSan(const std::string& fieldId, const std::string& ngay,
                         int thoiLuongPhut,
                         LinkedList<VenueSlotRecord>& slots,

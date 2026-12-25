@@ -7,6 +7,7 @@
 #include "Core/LinkedList.h"
 #include "GUI/App/Screen.h"
 #include "Repository/VenueRepository.h"
+#include "Service/SuggestionService.h"
 #include "Service/VenueService.h"
 
 namespace GUI::Screens::Renter {
@@ -32,6 +33,9 @@ private:
     void renderBuoc4XacNhan();
     void renderPhieuDatSan();
     void reloadSlots();
+    void timGoiY(const std::string& startTime);
+    void renderGoiY();
+    void chonGoiY(const SlotSuggestion& suggestion);
     void chonCoSo(const VenueFacilityRecord& facility);
     void capNhatTongTien();
     bool slotDangChon(const std::string& startTime) const;
@@ -51,6 +55,9 @@ private:
     std::string tenSanChon_;
     std::string khungGioChon_;
     std::string loiChonCa_;
+    std::string gioMuonDat_;  // khung đã kín mà khách vừa bấm
+    std::string loiGoiY_;
+    LinkedList<SlotSuggestion> danhSachGoiY_;
     long long giaGoc_ = 0;
     std::string maDonDaDat_;
     std::string loiTaiTaiDuLieu_;
