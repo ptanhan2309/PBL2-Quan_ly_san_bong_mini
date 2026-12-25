@@ -224,3 +224,14 @@ bool ScheduleIndex::insertInterval(
     tree->insert(start, Interval{end, id});
     return true;
 }
+
+void ScheduleIndex::collectBusy(const std::string& fieldId,
+                                const std::string& date,
+                                LinkedList<Busy>& out) const {
+    out.clear();
+    Tree* tree = nullptr;
+    if (!trees_.search(makeKey(fieldId, date), tree) || tree == nullptr) return;
+    tree->forEachInOrder([&out](const Tree::Entry& entry) {
+        out.push_back({entry.key, entry.value.end});
+    });
+}
