@@ -110,6 +110,9 @@ void DatSanScreen::reloadViewModel() {
 void DatSanScreen::reloadSlots() {
     danhSachKhungGioTrong_.clear();
     loiChonCa_.clear();
+    gioMuonDat_.clear();
+    loiGoiY_.clear();
+    danhSachGoiY_.clear();
     if (!DateTime::isValidDate(DateTime::toIsoDate(ngayChon_))) {
         loiTaiTaiDuLieu_ = u8"Ngày không đúng định dạng dd/MM/yyyy.";
         cacCaDangChon_.clear();

@@ -35,6 +35,12 @@ bool Facade::getDanhSachSanTheoChuSan(const std::string& ownerId, int loaiSan, b
 bool Facade::getKhungGioSan(const std::string& fieldId, const std::string& ngay, int thoiLuongPhut,
                            LinkedList<VenueSlotRecord>& slots, std::string& err, bool choPhepNgayQuaKhu) const { return venue_service_.getSlots(fieldId, ngay, thoiLuongPhut, slots, err, choPhepNgayQuaKhu); }
 
+bool Facade::goiYKhungGio(const SuggestionRequest& request,
+                          LinkedList<SlotSuggestion>& suggestions,
+                          std::string& err) const {
+    return SuggestionService(venue_repository_).suggest(request, suggestions, err);
+}
+
 bool Facade::datSanTheoKhungGio(const VenueBookingRequest& req, std::string& bId, std::string& err) const {
     bId.clear(); User* actor = Session::getInstance().getUser();
     if (!actor || !actor->canUseRenterServices() || req.customerId != actor->get_user_id()) {

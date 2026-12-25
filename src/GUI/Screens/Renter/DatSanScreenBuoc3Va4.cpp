@@ -135,9 +135,11 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
                 ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
 
                 ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
-                ImGui::BeginDisabled(!slot.available || slot.past);
+                ImGui::BeginDisabled(slot.past);
                 if (ImGui::Button(label.c_str(), ImVec2(slotWidth, 54.0f))) {
-                    if (selected) {
+                    if (!slot.available) {
+                        timGoiY(slot.startTime);
+                    } else if (selected) {
                         bool earlier = false, later = false;
                         for (auto* chosen = cacCaDangChon_.get_head(); chosen; chosen = chosen->next) {
                             earlier |= chosen->data.startTime < slot.startTime;
@@ -176,7 +178,7 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
                 ImGui::EndDisabled();
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                     if (slot.past) ImGui::SetTooltip(u8"Ca đã bắt đầu hoặc đã qua.");
-                    else if (!slot.available) ImGui::SetTooltip(u8"Khung giờ đã được giữ chỗ.");
+                    else if (!slot.available) ImGui::SetTooltip(u8"Đã được giữ chỗ. Bấm để xem gợi ý giờ gần nhất.");
                 }
                 ImGui::PopStyleVar(3);
                 ImGui::PopStyleColor(4);
@@ -190,6 +192,8 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
             ImGui::Text(u8"[!] %s", loiChonCa_.c_str());
             ImGui::PopStyleColor();
         }
+
+        renderGoiY();
 
         Widgets::Card("booking_summary", u8"Tóm tắt lựa chọn", [this]() {
             if (cacCaDangChon_.isEmpty()) ImGui::TextDisabled(u8"Chưa chọn ca. Chọn một ca trống để tiếp tục.");
