@@ -143,7 +143,7 @@ void LichDatScreen::reloadViewModel() {
             don.khungGio,
             dinhDangTien(don.giaTien),
             don.trangThai,
-            don.gioKetThuc // Dùng để xác định có hiển thị nút hủy
+            don.gioBatDau // Dùng để xác định có hiển thị nút hủy
         };
         tableRows_.push_back(row);
     }

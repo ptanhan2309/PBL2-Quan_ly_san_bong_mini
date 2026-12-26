@@ -71,7 +71,7 @@ struct DonDatSanInfo {
     int thoiLuongPhut = 90;
     int giaTien = 0;
     std::string trangThai;   // "Đã xác nhận", "Đã hoàn thành", "Đã hủy"
-    std::string gioKetThuc;
+    std::string gioBatDau;
 };
 // Cấu trúc dữ liệu Khách hàng
 struct KhachHangInfo {
@@ -311,7 +311,7 @@ private:
     // LÝ DO CHỌN: Toàn bộ dữ liệu nghiệp vụ do các Service/Repository quản lý và lưu bền vững.
     // Các vector bên dưới chỉ đóng vai trò bộ nhớ đệm hiển thị (ViewModel cache) chỉ-đọc cho ImGui,
     // tự động đồng bộ lại sau mỗi thao tác ghi, tuyệt đối không đọc file mỗi frame.
-    std::vector<std::shared_ptr<User>> danhSachUser_;
+    LinkedList<std::shared_ptr<User>> danhSachUser_;
     bool daNapDuLieu_ = false;
     // Bộ nhớ quản lý sân bóng, khung giờ, bảng giá
     std::vector<SanBongInfo> danhSachSan_;

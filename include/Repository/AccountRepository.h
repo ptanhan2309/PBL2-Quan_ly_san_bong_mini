@@ -2,7 +2,7 @@
 
 #include <memory>
 #include <string>
-#include <vector>
+#include "Core/LinkedList.h"
 
 class User;
 class FileManager;
@@ -14,6 +14,6 @@ private:
 
 public:
     explicit AccountRepository(FileManager& fileManager);
-    bool load(std::vector<std::shared_ptr<User>>& accounts, std::string& error) const;
-    bool save(const std::vector<std::shared_ptr<User>>& accounts, std::string& error) const;
+    bool load(LinkedList<std::shared_ptr<User>>& accounts, std::string& error) const;
+    bool save(const LinkedList<std::shared_ptr<User>>& accounts, std::string& error) const;
 };

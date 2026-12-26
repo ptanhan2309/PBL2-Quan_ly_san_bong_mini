@@ -17,7 +17,9 @@ namespace GUI::App {
 using namespace detail;
 
 bool Facade::kiemTraSDTDaTonTai(const std::string& sdt) const {
-    for (const auto& u : danhSachUser_) if (u && u->get_phone_number() == sdt) return true;
+    for (auto* node = danhSachUser_.get_head(); node; node = node->next) {
+        if (node->data && node->data->get_phone_number() == sdt) return true;
+    }
     return false;
 }
 

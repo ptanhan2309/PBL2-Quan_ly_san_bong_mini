@@ -58,7 +58,8 @@ bool AccountService::loadAccounts(std::string& error) {
 std::shared_ptr<User> AccountService::authenticate(const std::string& phone,
                                                    const std::string& password,
                                                    std::string& error) const {
-    for (const auto& account : accounts_) {
+    for (auto* node = accounts_.get_head(); node; node = node->next) {
+        const auto& account = node->data;
         if (account && account->get_phone_number() == phone) {
             if (account->verifyPassword(password)) {
                 return account;
@@ -75,7 +76,8 @@ bool AccountService::resetPassword(const std::string& phone,
                                    const std::string& password,
                                    std::string& error) {
     if (!kiemTraMatKhauHopLe(password, error)) return false;
-    for (const auto& account : accounts_) {
+    for (auto* node = accounts_.get_head(); node; node = node->next) {
+        const auto& account = node->data;
         if (account && account->get_phone_number() == phone) {
             const std::string originalPassword = account->get_password();
             account->update_pw(password);
@@ -95,7 +97,8 @@ bool AccountService::resetPassword(const std::string& phone,
 // thay vì chỉ đếm accounts_.size() + 1, chống hoàn toàn nguy cơ trùng lặp ID khi xóa tài khoản.
 std::string AccountService::generateNextUserId() const {
     int maxSeq = 0;
-    for (const auto& u : accounts_) {
+    for (auto* node = accounts_.get_head(); node; node = node->next) {
+        const auto& u = node->data;
         if (!u) continue;
         const std::string& id = u->get_user_id();
         if (id.rfind("US", 0) == 0 && id.length() > 2) {
@@ -157,7 +160,8 @@ bool AccountService::registerUser(const std::shared_ptr<User>& user,
         return false;
     }
     if (!kiemTraMatKhauHopLe(user->get_password(), error)) return false;
-    for (const auto& existing : accounts_) {
+    for (auto* node = accounts_.get_head(); node; node = node->next) {
+        const auto& existing = node->data;
         if (existing && existing->get_phone_number() == user->get_phone_number()) {
             error = "So dien thoai da duoc su dung";
             return false;
@@ -183,14 +187,16 @@ bool AccountService::updateUser(const std::string& oldPhone,
                                 std::string& error) {
     if (!kiemTraSdtHopLe(newPhone, error)) return false;
     if (oldPhone != newPhone) {
-        for (const auto& existing : accounts_) {
+        for (auto* node = accounts_.get_head(); node; node = node->next) {
+            const auto& existing = node->data;
             if (existing && existing->get_phone_number() == newPhone) {
                 error = "So dien thoai moi da duoc su dung";
                 return false;
             }
         }
     }
-    for (const auto& account : accounts_) {
+    for (auto* node = accounts_.get_head(); node; node = node->next) {
+        const auto& account = node->data;
         if (account && account->get_phone_number() == oldPhone) {
             const std::string originalName = account->get_name();
             const std::string originalPhone = account->get_phone_number();
@@ -209,6 +215,6 @@ bool AccountService::updateUser(const std::string& oldPhone,
     return false;
 }
 
-const std::vector<std::shared_ptr<User>>& AccountService::getAccounts() const {
+const LinkedList<std::shared_ptr<User>>& AccountService::getAccounts() const {
     return accounts_;
 }

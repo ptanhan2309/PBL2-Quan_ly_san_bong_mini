@@ -37,7 +37,10 @@ void KhachHangScreen::renderPanelChiTietKhachHang() {
         // Ký tự đầu họ tên
         std::string initial = u8"K";
         if (!khachDangChon_.hoTen.empty()) {
-            initial = khachDangChon_.hoTen.substr(0, 1);
+            // Lấy trọn ký tự UTF-8 đầu tiên (chữ có dấu dài nhiều byte).
+            const auto lead = static_cast<unsigned char>(khachDangChon_.hoTen[0]);
+            const std::size_t len = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+            initial = khachDangChon_.hoTen.substr(0, len);
         }
         if (GUI::Theme::getFonts().title) ImGui::PushFont(GUI::Theme::getFonts().title);
         ImVec2 initSize = ImGui::CalcTextSize(initial.c_str());

@@ -4,7 +4,7 @@
 
 #include <memory>
 #include <string>
-#include <vector>
+#include "Core/LinkedList.h"
 
 #include "Core/LinkedList.h"
 #include "Account/Customer.h"
@@ -58,21 +58,21 @@ public:
 
     // --- API hỗ trợ trực tiếp module Account ---
     static bool docDanhSachUser(
-        std::vector<std::shared_ptr<User>>& danhSach,
+        LinkedList<std::shared_ptr<User>>& danhSach,
         const std::string& filePath = "data/accounts.txt"
     );
     static bool docDanhSachUser(
-        std::vector<std::shared_ptr<User>>& danhSach,
+        LinkedList<std::shared_ptr<User>>& danhSach,
         const std::string& filePath,
         std::string& error
     );
 
     static bool ghiDanhSachUser(
-        const std::vector<std::shared_ptr<User>>& danhSach,
+        const LinkedList<std::shared_ptr<User>>& danhSach,
         const std::string& filePath = "data/accounts.txt"
     );
     static bool ghiDanhSachUser(
-        const std::vector<std::shared_ptr<User>>& danhSach,
+        const LinkedList<std::shared_ptr<User>>& danhSach,
         const std::string& filePath,
         std::string& error
     );

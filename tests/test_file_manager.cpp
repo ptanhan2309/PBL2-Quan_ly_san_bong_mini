@@ -142,29 +142,30 @@ int main() {
     const std::filesystem::path accountsPath = "data/accounts-invalid.txt";
     writeFile(accountsPath, "CUSTOMER|US01|user|pass|Tên|0900000000|1|0\n"
                             "UNKNOWN|malformed\n");
-    std::vector<std::shared_ptr<User>> accounts;
+    LinkedList<std::shared_ptr<User>> accounts;
     accounts.push_back(std::make_shared<Customer>(
         "KEEP", "keep", "pw", "Giữ nguyên", "0900000001"));
     assert(!FileManager::docDanhSachUser(accounts, accountsPath.string()));
     assert(accounts.size() == 1);
-    assert(accounts[0]->get_user_id() == "KEEP");
+    assert(accounts.front()->get_user_id() == "KEEP");
 
     writeFile(accountsPath, "CUSTOMER|MISSING|only|four|fields\n");
     assert(!FileManager::docDanhSachUser(accounts, accountsPath.string(), error));
     assert(accounts.size() == 1);
-    assert(accounts[0]->get_user_id() == "KEEP");
+    assert(accounts.front()->get_user_id() == "KEEP");
     assert(!error.empty());
 
     writeFile(accountsPath, "CUSTOMER|BAD-COUNT|user|pass|Tên|0900000000|x|0\n");
     assert(!FileManager::docDanhSachUser(accounts, accountsPath.string(), error));
     assert(accounts.size() == 1);
-    assert(accounts[0]->get_user_id() == "KEEP");
+    assert(accounts.front()->get_user_id() == "KEEP");
     assert(!error.empty());
 
     auto invalidCustomer = std::make_shared<Customer>(
         "INVALID", "invalid", "pw", "Invalid", "0900000005");
     invalidCustomer->setStatistics(-1, 0);
-    std::vector<std::shared_ptr<User>> invalidAccounts{invalidCustomer};
+    LinkedList<std::shared_ptr<User>> invalidAccounts;
+    invalidAccounts.push_back(invalidCustomer);
     const std::string accountsBeforeInvalidSave = readFile(accountsPath);
     assert(!FileManager::ghiDanhSachUser(
         invalidAccounts, accountsPath.string(), error));
@@ -214,10 +215,11 @@ int main() {
     auto customer = std::make_shared<Customer>(
         "US-VN", "khach", u8"mật khẩu", u8"Tên|có dấu", "0900000002");
     customer->setStatistics(8, 2);
-    std::vector<std::shared_ptr<User>> accountsToSave{customer};
+    LinkedList<std::shared_ptr<User>> accountsToSave;
+    accountsToSave.push_back(customer);
     assert(FileManager::ghiDanhSachUser(
         accountsToSave, accountsRoundTripPath.string(), error));
-    std::vector<std::shared_ptr<User>> loadedAccounts;
+    LinkedList<std::shared_ptr<User>> loadedAccounts;
     assert(FileManager::docDanhSachUser(
         loadedAccounts, accountsRoundTripPath.string(), error));
     assert(loadedAccounts.size() == 1);
@@ -237,7 +239,7 @@ int main() {
     assert(FileManager::docDanhSachUser(
         loadedAccounts, legacyAccountsPath.string(), error));
     assert(loadedAccounts.size() == 2);
-    loadedCustomer = std::dynamic_pointer_cast<Customer>(loadedAccounts[0]);
+    loadedCustomer = std::dynamic_pointer_cast<Customer>(loadedAccounts.front());
     assert(loadedCustomer);
     assert(loadedCustomer->getBookingCount() == 0);
 
@@ -261,16 +263,16 @@ int main() {
     assert(!error.empty());
 
     const std::filesystem::path missingAccounts = "data/missing-accounts.txt";
-    std::vector<std::shared_ptr<User>> emptyAccounts;
+    LinkedList<std::shared_ptr<User>> emptyAccounts;
     assert(FileManager::docDanhSachUser(emptyAccounts, missingAccounts.string()));
-    assert(emptyAccounts.empty());
+    assert(emptyAccounts.isEmpty());
     assert(!std::filesystem::exists(missingAccounts));
 
     const std::filesystem::path emptyAccountsPath = "data/empty-accounts.txt";
     writeFile(emptyAccountsPath, "");
     assert(FileManager::docDanhSachUser(
         emptyAccounts, emptyAccountsPath.string(), error));
-    assert(emptyAccounts.empty());
+    assert(emptyAccounts.isEmpty());
     assert(readFile(emptyAccountsPath).empty());
 
     const std::filesystem::path tournamentsPath = "data/tournaments.txt";

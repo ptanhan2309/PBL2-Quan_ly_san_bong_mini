@@ -46,7 +46,7 @@ inline DonDatSanInfo toBookingInfo(const ReportBookingRecord& record) {
     b.maDon = record.bookingId; b.maSan = record.fieldId; b.ownerUserId = record.ownerUserId;
     b.customerId = record.customerId; b.tenKhachHang = record.customerName; b.sdt = record.customerPhone;
     b.ngay = record.date; b.khungGio = record.timeSlot.empty() ? (record.startTime + " - " + record.endTime) : record.timeSlot;
-    b.gioKetThuc = record.endTime;
+    b.gioBatDau = record.startTime;
     b.thoiLuongPhut = record.durationMinutes; b.giaTien = static_cast<int>(record.amountVnd); b.trangThai = record.status;
     return b;
 }

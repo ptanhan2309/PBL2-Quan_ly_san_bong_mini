@@ -2,7 +2,7 @@
 
 #include <memory>
 #include <string>
-#include <vector>
+#include "Core/LinkedList.h"
 
 class AccountRepository;
 class User;
@@ -14,7 +14,7 @@ class AccountService {
 private:
     AccountRepository& account_repository_;
     CustomerRepository& customer_repository_;
-    std::vector<std::shared_ptr<User>> accounts_;
+    LinkedList<std::shared_ptr<User>> accounts_;
 
 public:
     AccountService(AccountRepository& accountRepository,
@@ -38,5 +38,5 @@ public:
                     const std::string& newName,
                     const std::string& newPhone,
                     std::string& error);
-    const std::vector<std::shared_ptr<User>>& getAccounts() const;
+    const LinkedList<std::shared_ptr<User>>& getAccounts() const;
 };

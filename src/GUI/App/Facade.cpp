@@ -46,7 +46,8 @@ void Facade::refreshCache() {
 
     User* cur = Session::getInstance().getUser();
     if (cur) {
-        for (const auto& u : danhSachUser_) {
+        for (auto* node = danhSachUser_.get_head(); node; node = node->next) {
+            const auto& u = node->data;
             if (u && u->get_user_id() == cur->get_user_id()) {
                 Session::getInstance().login(u, u->get_account_type());
                 break;

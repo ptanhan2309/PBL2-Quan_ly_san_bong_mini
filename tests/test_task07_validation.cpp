@@ -41,8 +41,8 @@ int main() {
 
     std::string nextId = accService.generateNextUserId();
     std::cout << "Next User ID generated: " << nextId << std::endl;
-    for (const auto& u : accService.getAccounts()) {
-        assert(u->get_user_id() != nextId);
+    for (auto* n = accService.getAccounts().get_head(); n; n = n->next) {
+        assert(n->data->get_user_id() != nextId);
     }
 
     // SĐT sai format (< 10 số, không bắt đầu bằng 0, có chữ)
@@ -103,10 +103,19 @@ int main() {
                         "0909876543", "2020-01-01", "08:00", "09:00", 60, 100000, "CONFIRMED"});
     assert(bookingRepo.saveAll(bookings, err));
     assert(!bookingService.cancelBooking("BK-TEST-PAST", "US02", err));
-    assert(err.find(u8"đã kết thúc") != std::string::npos);
+    assert(err.find(u8"đã bắt đầu") != std::string::npos);
     assert(bookingRepo.loadAll(bookings, err));
     const auto* pastBooking = bookings.findIf([](const auto& item) { return item.bookingId == "BK-TEST-PAST"; });
     assert(pastBooking && pastBooking->status == "CONFIRMED");
+    assert(bookingRepo.saveAll(originalBookings, err));
+
+    // Ca đang diễn ra (đã bắt đầu, chưa kết thúc) cũng không được hủy.
+    auto running = originalBookings;
+    running.push_back({"BK-TEST-RUNNING", "S5-04", "US09", "US02", "Khách kiểm thử",
+                       "0909876543", DateTime::today(), "00:00", "23:59", 1439, 100000, "CONFIRMED"});
+    assert(bookingRepo.saveAll(running, err));
+    assert(!bookingService.cancelBooking("BK-TEST-RUNNING", "US02", err));
+    assert(err.find(u8"đã bắt đầu") != std::string::npos);
     assert(bookingRepo.saveAll(originalBookings, err));
 
     // Quyền hủy booking: Khách hàng khác không thể hủy đơn của người khác

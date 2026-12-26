@@ -61,21 +61,27 @@ run: gui
 run-gui: gui
 	./$(GUI_TARGET)
 
+# Mỗi test chạy trên bản sao của data/ để không ghi vào dữ liệu thật.
+define run_test
+@rm -rf $(BUILD_DIR)/sandbox && mkdir -p $(BUILD_DIR)/sandbox && cp -R data $(BUILD_DIR)/sandbox/
+cd $(BUILD_DIR)/sandbox && ../$(1)$(EXE_EXT)
+endef
+
 test-core:
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/core/test_linked_list.cpp -o $(BUILD_DIR)/test_linked_list$(EXE_EXT)
 	$(CXX) $(CXXFLAGS) tests/core/test_queue.cpp -o $(BUILD_DIR)/test_queue$(EXE_EXT)
 	$(CXX) $(CXXFLAGS) tests/core/test_hash_table.cpp -o $(BUILD_DIR)/test_hash_table$(EXE_EXT)
-	$(BUILD_DIR)/test_linked_list$(EXE_EXT)
-	$(BUILD_DIR)/test_queue$(EXE_EXT)
-	$(BUILD_DIR)/test_hash_table$(EXE_EXT)
+	$(call run_test,test_linked_list)
+	$(call run_test,test_queue)
+	$(call run_test,test_hash_table)
 	$(CXX) $(CXXFLAGS) tests/core/test_id_generator.cpp -o $(BUILD_DIR)/test_id_generator$(EXE_EXT)
-	$(BUILD_DIR)/test_id_generator$(EXE_EXT)
+	$(call run_test,test_id_generator)
 
 test-avl-tree:
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/core/test_avl_tree.cpp -o $(BUILD_DIR)/test_avl_tree$(EXE_EXT)
-	$(BUILD_DIR)/test_avl_tree$(EXE_EXT)
+	$(call run_test,test_avl_tree)
 
 test-schedule-index:
 	@mkdir -p $(BUILD_DIR)
@@ -84,61 +90,61 @@ test-schedule-index:
 		src/features/Booking/Booking.cpp src/features/Booking/BookingDetail.cpp \
 		src/features/Tournament/Tournament.cpp \
 		-o $(BUILD_DIR)/test_schedule_index$(EXE_EXT)
-	$(BUILD_DIR)/test_schedule_index$(EXE_EXT)
+	$(call run_test,test_schedule_index)
 
 test-schedule-regression: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/core/test_schedule_rules.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_schedule_rules$(EXE_EXT)
-	$(BUILD_DIR)/test_schedule_rules$(EXE_EXT)
+	$(call run_test,test_schedule_rules)
 
 test-booking: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_booking_consistency.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_booking$(EXE_EXT)
-	$(BUILD_DIR)/test_booking$(EXE_EXT)
+	$(call run_test,test_booking)
 
 test-customer: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_customer.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_customer$(EXE_EXT)
-	$(BUILD_DIR)/test_customer$(EXE_EXT)
+	$(call run_test,test_customer)
 
 test-customer-index: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_customer_repository_index.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_customer_index$(EXE_EXT)
-	$(BUILD_DIR)/test_customer_index$(EXE_EXT)
+	$(call run_test,test_customer_index)
 
 test-file-manager: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_file_manager.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_file_manager$(EXE_EXT)
-	$(BUILD_DIR)/test_file_manager$(EXE_EXT)
+	$(call run_test,test_file_manager)
 
 test-venue-images: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_venue_images.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_venue_images$(EXE_EXT)
-	$(BUILD_DIR)/test_venue_images$(EXE_EXT)
+	$(call run_test,test_venue_images)
 
 GUI_NO_MAIN := $(filter-out src/main_gui.cpp,$(GUI_SOURCES))
 
 test-facade: $(BUILD_DIR)/facade_sources.rsp
 	$(CXX) $(GUI_CXXFLAGS) tests/test_facade.cpp @$(BUILD_DIR)/facade_sources.rsp $(GLFW_LIB) -o $(BUILD_DIR)/test_facade$(EXE_EXT)
-	$(BUILD_DIR)/test_facade$(EXE_EXT)
+	$(call run_test,test_facade)
 
 test-domain: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_domain_and_modules.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_domain_and_modules$(EXE_EXT)
-	$(BUILD_DIR)/test_domain_and_modules$(EXE_EXT)
+	$(call run_test,test_domain_and_modules)
 
 test-service-responsibilities: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_service_responsibilities.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_service_responsibilities$(EXE_EXT)
-	$(BUILD_DIR)/test_service_responsibilities$(EXE_EXT)
+	$(call run_test,test_service_responsibilities)
 
 test-single-source: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_single_source.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_single_source$(EXE_EXT)
-	$(BUILD_DIR)/test_single_source$(EXE_EXT)
+	$(call run_test,test_single_source)
 
 test-task07-validation: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_task07_validation.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_task07_validation$(EXE_EXT)
-	$(BUILD_DIR)/test_task07_validation$(EXE_EXT)
+	$(call run_test,test_task07_validation)
 
 test-task08-di: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_task08_di.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_task08_di$(EXE_EXT)
-	$(BUILD_DIR)/test_task08_di$(EXE_EXT)
+	$(call run_test,test_task08_di)
 
 test-tournament: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_tournament.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_tournament$(EXE_EXT)
-	$(BUILD_DIR)/test_tournament$(EXE_EXT)
+	$(call run_test,test_tournament)
 
 test:
 	$(MAKE) test-core
@@ -166,4 +172,4 @@ clean:
 
 test-suggestion: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_suggestion.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_suggestion$(EXE_EXT)
-	$(BUILD_DIR)/test_suggestion$(EXE_EXT)
+	$(call run_test,test_suggestion)

@@ -1,0 +1,697 @@
+diff --git a/Makefile b/Makefile
+index fd05233..b7a810b 100644
+--- a/Makefile
++++ b/Makefile
+@@ -61,21 +61,27 @@ run: gui
+ run-gui: gui
+ 	./$(GUI_TARGET)
+ 
++# Mỗi test chạy trên bản sao của data/ để không ghi vào dữ liệu thật.
++define run_test
++@rm -rf $(BUILD_DIR)/sandbox && mkdir -p $(BUILD_DIR)/sandbox && cp -R data $(BUILD_DIR)/sandbox/
++cd $(BUILD_DIR)/sandbox && ../$(1)$(EXE_EXT)
++endef
++
+ test-core:
+ 	@mkdir -p $(BUILD_DIR)
+ 	$(CXX) $(CXXFLAGS) tests/core/test_linked_list.cpp -o $(BUILD_DIR)/test_linked_list$(EXE_EXT)
+ 	$(CXX) $(CXXFLAGS) tests/core/test_queue.cpp -o $(BUILD_DIR)/test_queue$(EXE_EXT)
+ 	$(CXX) $(CXXFLAGS) tests/core/test_hash_table.cpp -o $(BUILD_DIR)/test_hash_table$(EXE_EXT)
+-	$(BUILD_DIR)/test_linked_list$(EXE_EXT)
+-	$(BUILD_DIR)/test_queue$(EXE_EXT)
+-	$(BUILD_DIR)/test_hash_table$(EXE_EXT)
++	$(call run_test,test_linked_list)
++	$(call run_test,test_queue)
++	$(call run_test,test_hash_table)
+ 	$(CXX) $(CXXFLAGS) tests/core/test_id_generator.cpp -o $(BUILD_DIR)/test_id_generator$(EXE_EXT)
+-	$(BUILD_DIR)/test_id_generator$(EXE_EXT)
++	$(call run_test,test_id_generator)
+ 
+ test-avl-tree:
+ 	@mkdir -p $(BUILD_DIR)
+ 	$(CXX) $(CXXFLAGS) tests/core/test_avl_tree.cpp -o $(BUILD_DIR)/test_avl_tree$(EXE_EXT)
+-	$(BUILD_DIR)/test_avl_tree$(EXE_EXT)
++	$(call run_test,test_avl_tree)
+ 
+ test-schedule-index:
+ 	@mkdir -p $(BUILD_DIR)
+@@ -84,61 +90,61 @@ test-schedule-index:
+ 		src/features/Booking/Booking.cpp src/features/Booking/BookingDetail.cpp \
+ 		src/features/Tournament/Tournament.cpp \
+ 		-o $(BUILD_DIR)/test_schedule_index$(EXE_EXT)
+-	$(BUILD_DIR)/test_schedule_index$(EXE_EXT)
++	$(call run_test,test_schedule_index)
+ 
+ test-schedule-regression: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/core/test_schedule_rules.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_schedule_rules$(EXE_EXT)
+-	$(BUILD_DIR)/test_schedule_rules$(EXE_EXT)
++	$(call run_test,test_schedule_rules)
+ 
+ test-booking: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_booking_consistency.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_booking$(EXE_EXT)
+-	$(BUILD_DIR)/test_booking$(EXE_EXT)
++	$(call run_test,test_booking)
+ 
+ test-customer: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_customer.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_customer$(EXE_EXT)
+-	$(BUILD_DIR)/test_customer$(EXE_EXT)
++	$(call run_test,test_customer)
+ 
+ test-customer-index: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_customer_repository_index.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_customer_index$(EXE_EXT)
+-	$(BUILD_DIR)/test_customer_index$(EXE_EXT)
++	$(call run_test,test_customer_index)
+ 
+ test-file-manager: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_file_manager.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_file_manager$(EXE_EXT)
+-	$(BUILD_DIR)/test_file_manager$(EXE_EXT)
++	$(call run_test,test_file_manager)
+ 
+ test-venue-images: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_venue_images.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_venue_images$(EXE_EXT)
+-	$(BUILD_DIR)/test_venue_images$(EXE_EXT)
++	$(call run_test,test_venue_images)
+ 
+ GUI_NO_MAIN := $(filter-out src/main_gui.cpp,$(GUI_SOURCES))
+ 
+ test-facade: $(BUILD_DIR)/facade_sources.rsp
+ 	$(CXX) $(GUI_CXXFLAGS) tests/test_facade.cpp @$(BUILD_DIR)/facade_sources.rsp $(GLFW_LIB) -o $(BUILD_DIR)/test_facade$(EXE_EXT)
+-	$(BUILD_DIR)/test_facade$(EXE_EXT)
++	$(call run_test,test_facade)
+ 
+ test-domain: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_domain_and_modules.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_domain_and_modules$(EXE_EXT)
+-	$(BUILD_DIR)/test_domain_and_modules$(EXE_EXT)
++	$(call run_test,test_domain_and_modules)
+ 
+ test-service-responsibilities: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_service_responsibilities.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_service_responsibilities$(EXE_EXT)
+-	$(BUILD_DIR)/test_service_responsibilities$(EXE_EXT)
++	$(call run_test,test_service_responsibilities)
+ 
+ test-single-source: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_single_source.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_single_source$(EXE_EXT)
+-	$(BUILD_DIR)/test_single_source$(EXE_EXT)
++	$(call run_test,test_single_source)
+ 
+ test-task07-validation: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_task07_validation.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_task07_validation$(EXE_EXT)
+-	$(BUILD_DIR)/test_task07_validation$(EXE_EXT)
++	$(call run_test,test_task07_validation)
+ 
+ test-task08-di: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_task08_di.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_task08_di$(EXE_EXT)
+-	$(BUILD_DIR)/test_task08_di$(EXE_EXT)
++	$(call run_test,test_task08_di)
+ 
+ test-tournament: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_tournament.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_tournament$(EXE_EXT)
+-	$(BUILD_DIR)/test_tournament$(EXE_EXT)
++	$(call run_test,test_tournament)
+ 
+ test:
+ 	$(MAKE) test-core
+@@ -166,4 +172,4 @@ clean:
+ 
+ test-suggestion: $(BUILD_DIR)/biz_sources.rsp
+ 	$(CXX) $(CXXFLAGS) tests/test_suggestion.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_suggestion$(EXE_EXT)
+-	$(BUILD_DIR)/test_suggestion$(EXE_EXT)
++	$(call run_test,test_suggestion)
+diff --git a/data/bookings.txt b/data/bookings.txt
+index 3633958..c36dc03 100644
+--- a/data/bookings.txt
++++ b/data/bookings.txt
+@@ -13,4 +13,4 @@ BK-001010|S5-05|US09|US02|Trần Văn Thuê|0909876543|2026-12-24|08:00|09:00|60
+ BK-001011|S11-02|US01|US02|Trần Văn Thuê|0909876543|2026-12-26|06:00|07:30|90|660000|CONFIRMED
+ BK-001012|S11-03|US01|US10|abc|0123456710|2026-12-26|06:30|08:00|90|660000|CONFIRMED
+ BK-001013|S11-02|US01|US02|Trần Văn Thuê|0909876543|2026-12-26|07:30|09:00|90|660000|CONFIRMED
+-BK-001014|S5-04|US09|US02|Khách kiểm thử|0912345671|2026-12-26|08:00|09:00|60|250000|CANCELLED
++BK-001014|S5-04|US09|US02|Trần Văn Thuê|0909876543|2026-12-26|08:00|09:00|60|250000|CANCELLED
+diff --git a/data/customers.txt b/data/customers.txt
+index 524f284..581bcae 100644
+--- a/data/customers.txt
++++ b/data/customers.txt
+@@ -1,2 +1,2 @@
+-US02|renter01|123456|Khách kiểm thử|0912345671|0|10
++US02|renter01|123456|Trần Văn Thuê|0909876543|0|10
+ US10|0123456710|123456|abc|0123456710|0|0
+diff --git a/include/GUI/App/Facade.h b/include/GUI/App/Facade.h
+index 41b61f9..c7677bb 100644
+--- a/include/GUI/App/Facade.h
++++ b/include/GUI/App/Facade.h
+@@ -71,7 +71,7 @@ struct DonDatSanInfo {
+     int thoiLuongPhut = 90;
+     int giaTien = 0;
+     std::string trangThai;   // "Đã xác nhận", "Đã hoàn thành", "Đã hủy"
+-    std::string gioKetThuc;
++    std::string gioBatDau;
+ };
+ // Cấu trúc dữ liệu Khách hàng
+ struct KhachHangInfo {
+@@ -311,7 +311,7 @@ private:
+     // LÝ DO CHỌN: Toàn bộ dữ liệu nghiệp vụ do các Service/Repository quản lý và lưu bền vững.
+     // Các vector bên dưới chỉ đóng vai trò bộ nhớ đệm hiển thị (ViewModel cache) chỉ-đọc cho ImGui,
+     // tự động đồng bộ lại sau mỗi thao tác ghi, tuyệt đối không đọc file mỗi frame.
+-    std::vector<std::shared_ptr<User>> danhSachUser_;
++    LinkedList<std::shared_ptr<User>> danhSachUser_;
+     bool daNapDuLieu_ = false;
+     // Bộ nhớ quản lý sân bóng, khung giờ, bảng giá
+     std::vector<SanBongInfo> danhSachSan_;
+diff --git a/include/GUI/App/FacadeMappers.h b/include/GUI/App/FacadeMappers.h
+index 4b33ade..c789157 100644
+--- a/include/GUI/App/FacadeMappers.h
++++ b/include/GUI/App/FacadeMappers.h
+@@ -46,7 +46,7 @@ inline DonDatSanInfo toBookingInfo(const ReportBookingRecord& record) {
+     b.maDon = record.bookingId; b.maSan = record.fieldId; b.ownerUserId = record.ownerUserId;
+     b.customerId = record.customerId; b.tenKhachHang = record.customerName; b.sdt = record.customerPhone;
+     b.ngay = record.date; b.khungGio = record.timeSlot.empty() ? (record.startTime + " - " + record.endTime) : record.timeSlot;
+-    b.gioKetThuc = record.endTime;
++    b.gioBatDau = record.startTime;
+     b.thoiLuongPhut = record.durationMinutes; b.giaTien = static_cast<int>(record.amountVnd); b.trangThai = record.status;
+     return b;
+ }
+diff --git a/include/Repository/AccountRepository.h b/include/Repository/AccountRepository.h
+index 92e8f5d..db7cb69 100644
+--- a/include/Repository/AccountRepository.h
++++ b/include/Repository/AccountRepository.h
+@@ -2,7 +2,7 @@
+ 
+ #include <memory>
+ #include <string>
+-#include <vector>
++#include "Core/LinkedList.h"
+ 
+ class User;
+ class FileManager;
+@@ -14,6 +14,6 @@ private:
+ 
+ public:
+     explicit AccountRepository(FileManager& fileManager);
+-    bool load(std::vector<std::shared_ptr<User>>& accounts, std::string& error) const;
+-    bool save(const std::vector<std::shared_ptr<User>>& accounts, std::string& error) const;
++    bool load(LinkedList<std::shared_ptr<User>>& accounts, std::string& error) const;
++    bool save(const LinkedList<std::shared_ptr<User>>& accounts, std::string& error) const;
+ };
+diff --git a/include/Service/AccountService.h b/include/Service/AccountService.h
+index 4cc07eb..f3aff51 100644
+--- a/include/Service/AccountService.h
++++ b/include/Service/AccountService.h
+@@ -2,7 +2,7 @@
+ 
+ #include <memory>
+ #include <string>
+-#include <vector>
++#include "Core/LinkedList.h"
+ 
+ class AccountRepository;
+ class User;
+@@ -14,7 +14,7 @@ class AccountService {
+ private:
+     AccountRepository& account_repository_;
+     CustomerRepository& customer_repository_;
+-    std::vector<std::shared_ptr<User>> accounts_;
++    LinkedList<std::shared_ptr<User>> accounts_;
+ 
+ public:
+     AccountService(AccountRepository& accountRepository,
+@@ -38,5 +38,5 @@ public:
+                     const std::string& newName,
+                     const std::string& newPhone,
+                     std::string& error);
+-    const std::vector<std::shared_ptr<User>>& getAccounts() const;
++    const LinkedList<std::shared_ptr<User>>& getAccounts() const;
+ };
+diff --git a/include/features/Storage/FileManager.h b/include/features/Storage/FileManager.h
+index 42beafc..706ee87 100644
+--- a/include/features/Storage/FileManager.h
++++ b/include/features/Storage/FileManager.h
+@@ -4,7 +4,7 @@
+ 
+ #include <memory>
+ #include <string>
+-#include <vector>
++#include "Core/LinkedList.h"
+ 
+ #include "Core/LinkedList.h"
+ #include "Account/Customer.h"
+@@ -58,21 +58,21 @@ public:
+ 
+     // --- API hỗ trợ trực tiếp module Account ---
+     static bool docDanhSachUser(
+-        std::vector<std::shared_ptr<User>>& danhSach,
++        LinkedList<std::shared_ptr<User>>& danhSach,
+         const std::string& filePath = "data/accounts.txt"
+     );
+     static bool docDanhSachUser(
+-        std::vector<std::shared_ptr<User>>& danhSach,
++        LinkedList<std::shared_ptr<User>>& danhSach,
+         const std::string& filePath,
+         std::string& error
+     );
+ 
+     static bool ghiDanhSachUser(
+-        const std::vector<std::shared_ptr<User>>& danhSach,
++        const LinkedList<std::shared_ptr<User>>& danhSach,
+         const std::string& filePath = "data/accounts.txt"
+     );
+     static bool ghiDanhSachUser(
+-        const std::vector<std::shared_ptr<User>>& danhSach,
++        const LinkedList<std::shared_ptr<User>>& danhSach,
+         const std::string& filePath,
+         std::string& error
+     );
+diff --git a/src/GUI/App/Facade.cpp b/src/GUI/App/Facade.cpp
+index 7908709..5f8e414 100644
+--- a/src/GUI/App/Facade.cpp
++++ b/src/GUI/App/Facade.cpp
+@@ -46,7 +46,8 @@ void Facade::refreshCache() {
+ 
+     User* cur = Session::getInstance().getUser();
+     if (cur) {
+-        for (const auto& u : danhSachUser_) {
++        for (auto* node = danhSachUser_.get_head(); node; node = node->next) {
++            const auto& u = node->data;
+             if (u && u->get_user_id() == cur->get_user_id()) {
+                 Session::getInstance().login(u, u->get_account_type());
+                 break;
+diff --git a/src/GUI/App/FacadeAuth.cpp b/src/GUI/App/FacadeAuth.cpp
+index 3ef5e63..0d8744a 100644
+--- a/src/GUI/App/FacadeAuth.cpp
++++ b/src/GUI/App/FacadeAuth.cpp
+@@ -17,7 +17,9 @@ namespace GUI::App {
+ using namespace detail;
+ 
+ bool Facade::kiemTraSDTDaTonTai(const std::string& sdt) const {
+-    for (const auto& u : danhSachUser_) if (u && u->get_phone_number() == sdt) return true;
++    for (auto* node = danhSachUser_.get_head(); node; node = node->next) {
++        if (node->data && node->data->get_phone_number() == sdt) return true;
++    }
+     return false;
+ }
+ 
+diff --git a/src/GUI/Screens/Owner/KhachHangScreenChiTietUuDai.cpp b/src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp
+similarity index 94%
+rename from src/GUI/Screens/Owner/KhachHangScreenChiTietUuDai.cpp
+rename to src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp
+index b32bd71..506b72b 100644
+--- a/src/GUI/Screens/Owner/KhachHangScreenChiTietUuDai.cpp
++++ b/src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp
+@@ -37,7 +37,10 @@ void KhachHangScreen::renderPanelChiTietKhachHang() {
+         // Ký tự đầu họ tên
+         std::string initial = u8"K";
+         if (!khachDangChon_.hoTen.empty()) {
+-            initial = khachDangChon_.hoTen.substr(0, 1);
++            // Lấy trọn ký tự UTF-8 đầu tiên (chữ có dấu dài nhiều byte).
++            const auto lead = static_cast<unsigned char>(khachDangChon_.hoTen[0]);
++            const std::size_t len = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
++            initial = khachDangChon_.hoTen.substr(0, len);
+         }
+         if (GUI::Theme::getFonts().title) ImGui::PushFont(GUI::Theme::getFonts().title);
+         ImVec2 initSize = ImGui::CalcTextSize(initial.c_str());
+diff --git a/src/GUI/Screens/Renter/LichDatScreen.cpp b/src/GUI/Screens/Renter/LichDatScreen.cpp
+index 66ece1b..d52ed28 100644
+--- a/src/GUI/Screens/Renter/LichDatScreen.cpp
++++ b/src/GUI/Screens/Renter/LichDatScreen.cpp
+@@ -143,7 +143,7 @@ void LichDatScreen::reloadViewModel() {
+             don.khungGio,
+             dinhDangTien(don.giaTien),
+             don.trangThai,
+-            don.gioKetThuc // Dùng để xác định có hiển thị nút hủy
++            don.gioBatDau // Dùng để xác định có hiển thị nút hủy
+         };
+         tableRows_.push_back(row);
+     }
+diff --git a/src/Repository/AccountRepository.cpp b/src/Repository/AccountRepository.cpp
+index 07ba08f..2611c7c 100644
+--- a/src/Repository/AccountRepository.cpp
++++ b/src/Repository/AccountRepository.cpp
+@@ -5,12 +5,12 @@
+ AccountRepository::AccountRepository(FileManager& manager)
+     : file_manager_(manager) {}
+ 
+-bool AccountRepository::load(std::vector<std::shared_ptr<User>>& accounts,
++bool AccountRepository::load(LinkedList<std::shared_ptr<User>>& accounts,
+                              std::string& error) const {
+     return FileManager::docDanhSachUser(accounts, "data/accounts.txt", error);
+ }
+ 
+-bool AccountRepository::save(const std::vector<std::shared_ptr<User>>& accounts,
++bool AccountRepository::save(const LinkedList<std::shared_ptr<User>>& accounts,
+                              std::string& error) const {
+     return FileManager::ghiDanhSachUser(accounts, "data/accounts.txt", error);
+ }
+diff --git a/src/Service/AccountService.cpp b/src/Service/AccountService.cpp
+index 1ac27cb..963b554 100644
+--- a/src/Service/AccountService.cpp
++++ b/src/Service/AccountService.cpp
+@@ -58,7 +58,8 @@ bool AccountService::loadAccounts(std::string& error) {
+ std::shared_ptr<User> AccountService::authenticate(const std::string& phone,
+                                                    const std::string& password,
+                                                    std::string& error) const {
+-    for (const auto& account : accounts_) {
++    for (auto* node = accounts_.get_head(); node; node = node->next) {
++        const auto& account = node->data;
+         if (account && account->get_phone_number() == phone) {
+             if (account->verifyPassword(password)) {
+                 return account;
+@@ -75,7 +76,8 @@ bool AccountService::resetPassword(const std::string& phone,
+                                    const std::string& password,
+                                    std::string& error) {
+     if (!kiemTraMatKhauHopLe(password, error)) return false;
+-    for (const auto& account : accounts_) {
++    for (auto* node = accounts_.get_head(); node; node = node->next) {
++        const auto& account = node->data;
+         if (account && account->get_phone_number() == phone) {
+             const std::string originalPassword = account->get_password();
+             account->update_pw(password);
+@@ -95,7 +97,8 @@ bool AccountService::resetPassword(const std::string& phone,
+ // thay vì chỉ đếm accounts_.size() + 1, chống hoàn toàn nguy cơ trùng lặp ID khi xóa tài khoản.
+ std::string AccountService::generateNextUserId() const {
+     int maxSeq = 0;
+-    for (const auto& u : accounts_) {
++    for (auto* node = accounts_.get_head(); node; node = node->next) {
++        const auto& u = node->data;
+         if (!u) continue;
+         const std::string& id = u->get_user_id();
+         if (id.rfind("US", 0) == 0 && id.length() > 2) {
+@@ -157,7 +160,8 @@ bool AccountService::registerUser(const std::shared_ptr<User>& user,
+         return false;
+     }
+     if (!kiemTraMatKhauHopLe(user->get_password(), error)) return false;
+-    for (const auto& existing : accounts_) {
++    for (auto* node = accounts_.get_head(); node; node = node->next) {
++        const auto& existing = node->data;
+         if (existing && existing->get_phone_number() == user->get_phone_number()) {
+             error = "So dien thoai da duoc su dung";
+             return false;
+@@ -183,14 +187,16 @@ bool AccountService::updateUser(const std::string& oldPhone,
+                                 std::string& error) {
+     if (!kiemTraSdtHopLe(newPhone, error)) return false;
+     if (oldPhone != newPhone) {
+-        for (const auto& existing : accounts_) {
++        for (auto* node = accounts_.get_head(); node; node = node->next) {
++            const auto& existing = node->data;
+             if (existing && existing->get_phone_number() == newPhone) {
+                 error = "So dien thoai moi da duoc su dung";
+                 return false;
+             }
+         }
+     }
+-    for (const auto& account : accounts_) {
++    for (auto* node = accounts_.get_head(); node; node = node->next) {
++        const auto& account = node->data;
+         if (account && account->get_phone_number() == oldPhone) {
+             const std::string originalName = account->get_name();
+             const std::string originalPhone = account->get_phone_number();
+@@ -209,6 +215,6 @@ bool AccountService::updateUser(const std::string& oldPhone,
+     return false;
+ }
+ 
+-const std::vector<std::shared_ptr<User>>& AccountService::getAccounts() const {
++const LinkedList<std::shared_ptr<User>>& AccountService::getAccounts() const {
+     return accounts_;
+ }
+diff --git a/src/Service/BookingService.cpp b/src/Service/BookingService.cpp
+index 4fcc2a9..8f59477 100644
+--- a/src/Service/BookingService.cpp
++++ b/src/Service/BookingService.cpp
+@@ -130,12 +130,12 @@ bool BookingService::cancelBooking(const std::string& bookingId,
+         }
+         if (!domainBooking.cancel(customerId, error)) return false;
+         if (DateTime::toIsoDate(booking->date).empty() ||
+-            !DateTime::isValidTime(booking->endTime)) {
+-            error = u8"Không thể xác định thời điểm kết thúc ca đặt sân.";
++            !DateTime::isValidTime(booking->startTime)) {
++            error = u8"Không thể xác định thời điểm bắt đầu ca đặt sân.";
+             return false;
+         }
+-        if (DateTime::isPastSlot(booking->date, booking->endTime)) {
+-            error = u8"Ca đặt sân đã kết thúc, không thể hủy.";
++        if (DateTime::isPastSlot(booking->date, booking->startTime)) {
++            error = u8"Ca đặt sân đã bắt đầu hoặc đã qua, không thể hủy.";
+             return false;
+         }
+         *booking = BookingRepository::toRecord(domainBooking);
+diff --git a/src/features/Storage/FileManager.cpp b/src/features/Storage/FileManager.cpp
+index 1daf4c5..ca9135e 100644
+--- a/src/features/Storage/FileManager.cpp
++++ b/src/features/Storage/FileManager.cpp
+@@ -9,7 +9,6 @@
+ #include <limits>
+ #include <stdexcept>
+ #include <system_error>
+-#include <vector>
+ 
+ #ifdef _WIN32
+ #ifndef NOMINMAX
+@@ -20,19 +19,22 @@
+ 
+ namespace {
+ 
+-std::vector<std::string> tachChuoi(const std::string& str, char delimiter) {
+-    std::vector<std::string> tokens;
++// Trả về tổng số trường; chỉ ghi tối đa capacity trường vào mảng.
++std::size_t tachChuoi(const std::string& str, char delimiter,
++                      std::string* fields, std::size_t capacity) {
++    std::size_t count = 0;
+     std::string::size_type start = 0;
+     while (true) {
+         const std::string::size_type separator = str.find(delimiter, start);
+-        if (separator == std::string::npos) {
+-            tokens.push_back(str.substr(start));
+-            break;
++        if (count < capacity) {
++            fields[count] = str.substr(start, separator == std::string::npos
++                                                  ? std::string::npos
++                                                  : separator - start);
+         }
+-        tokens.push_back(str.substr(start, separator - start));
++        ++count;
++        if (separator == std::string::npos) return count;
+         start = separator + 1;
+     }
+-    return tokens;
+ }
+ 
+ bool parseSoNguyenKhongAm(const std::string& value, int& result) {
+@@ -401,7 +403,7 @@ bool FileManager::restoreFile(const std::string& backupPath,
+ }
+ 
+ bool FileManager::docDanhSachUser(
+-    std::vector<std::shared_ptr<User>>& danhSach,
++    LinkedList<std::shared_ptr<User>>& danhSach,
+     const std::string& filePath
+ ) {
+     std::string ignoredError;
+@@ -409,7 +411,7 @@ bool FileManager::docDanhSachUser(
+ }
+ 
+ bool FileManager::docDanhSachUser(
+-    std::vector<std::shared_ptr<User>>& danhSach,
++    LinkedList<std::shared_ptr<User>>& danhSach,
+     const std::string& filePath,
+     std::string& error
+ ) {
+@@ -424,25 +426,26 @@ bool FileManager::docDanhSachUser(
+         return true;
+     }
+ 
+-    std::vector<std::shared_ptr<User>> loadedAccounts;
++    LinkedList<std::shared_ptr<User>> loadedAccounts;
+     size_t lineNumber = 0;
+     for (auto* node = lines.get_head(); node != nullptr; node = node->next) {
+         ++lineNumber;
+         const std::string& line = node->data;
+         if (line.empty() || line[0] == '#') continue;
+ 
+-        const std::vector<std::string> parts = tachChuoi(line, '|');
++        std::string parts[14];
++        const std::size_t partCount = tachChuoi(line, '|', parts, 14);
+         if (parts[0] == "CUSTOMER") {
+-            if (parts.size() < 6 || parts.size() > 8) {
++            if (partCount < 6 || partCount > 8) {
+                 error = "Bản ghi CUSTOMER sai số trường tại dòng " +
+                         std::to_string(lineNumber) + ".";
+                 return false;
+             }
+             int bookingCount = 0;
+             int cancelCount = 0;
+-            if ((parts.size() >= 7 &&
++            if ((partCount >= 7 &&
+                  !parseSoNguyenKhongAm(parts[6], bookingCount)) ||
+-                (parts.size() == 8 &&
++                (partCount == 8 &&
+                  !parseSoNguyenKhongAm(parts[7], cancelCount))) {
+                 error = "Thống kê CUSTOMER không hợp lệ tại dòng " +
+                         std::to_string(lineNumber) + ".";
+@@ -453,15 +456,15 @@ bool FileManager::docDanhSachUser(
+             customer->setStatistics(bookingCount, cancelCount);
+             loadedAccounts.push_back(customer);
+         } else if (parts[0] == "OWNER") {
+-            if (parts.size() < 12 || parts.size() > 14) {
++            if (partCount < 12 || partCount > 14) {
+                 error = "Bản ghi OWNER sai số trường tại dòng " +
+                         std::to_string(lineNumber) + ".";
+                 return false;
+             }
+-            const bool has60 = parts.size() <= 12 || parts[12] == "1";
+-            const bool has90 = parts.size() <= 13 || parts[13] == "1";
+-            if ((parts.size() > 12 && parts[12] != "0" && parts[12] != "1") ||
+-                (parts.size() > 13 && parts[13] != "0" && parts[13] != "1")) {
++            const bool has60 = partCount <= 12 || parts[12] == "1";
++            const bool has90 = partCount <= 13 || parts[13] == "1";
++            if ((partCount > 12 && parts[12] != "0" && parts[12] != "1") ||
++                (partCount > 13 && parts[13] != "0" && parts[13] != "1")) {
+                 error = "Cấu hình khung giờ OWNER không hợp lệ tại dòng " +
+                         std::to_string(lineNumber) + ".";
+                 return false;
+@@ -483,7 +486,7 @@ bool FileManager::docDanhSachUser(
+ }
+ 
+ bool FileManager::ghiDanhSachUser(
+-    const std::vector<std::shared_ptr<User>>& danhSach,
++    const LinkedList<std::shared_ptr<User>>& danhSach,
+     const std::string& filePath
+ ) {
+     std::string ignoredError;
+@@ -491,14 +494,16 @@ bool FileManager::ghiDanhSachUser(
+ }
+ 
+ bool FileManager::ghiDanhSachUser(
+-    const std::vector<std::shared_ptr<User>>& danhSach,
++    const LinkedList<std::shared_ptr<User>>& danhSach,
+     const std::string& filePath,
+     std::string& error
+ ) {
+     error.clear();
+     LinkedList<std::string> lines;
+-    for (size_t index = 0; index < danhSach.size(); ++index) {
+-        const std::shared_ptr<User>& user = danhSach[index];
++    std::size_t index = 0;
++    for (auto* node = danhSach.get_head(); node != nullptr;
++         node = node->next, ++index) {
++        const std::shared_ptr<User>& user = node->data;
+         if (!user) {
+             error = "Tài khoản rỗng tại vị trí " + std::to_string(index) + ".";
+             return false;
+diff --git a/tests/test_file_manager.cpp b/tests/test_file_manager.cpp
+index 369edf3..12ab754 100644
+--- a/tests/test_file_manager.cpp
++++ b/tests/test_file_manager.cpp
+@@ -142,29 +142,30 @@ int main() {
+     const std::filesystem::path accountsPath = "data/accounts-invalid.txt";
+     writeFile(accountsPath, "CUSTOMER|US01|user|pass|Tên|0900000000|1|0\n"
+                             "UNKNOWN|malformed\n");
+-    std::vector<std::shared_ptr<User>> accounts;
++    LinkedList<std::shared_ptr<User>> accounts;
+     accounts.push_back(std::make_shared<Customer>(
+         "KEEP", "keep", "pw", "Giữ nguyên", "0900000001"));
+     assert(!FileManager::docDanhSachUser(accounts, accountsPath.string()));
+     assert(accounts.size() == 1);
+-    assert(accounts[0]->get_user_id() == "KEEP");
++    assert(accounts.front()->get_user_id() == "KEEP");
+ 
+     writeFile(accountsPath, "CUSTOMER|MISSING|only|four|fields\n");
+     assert(!FileManager::docDanhSachUser(accounts, accountsPath.string(), error));
+     assert(accounts.size() == 1);
+-    assert(accounts[0]->get_user_id() == "KEEP");
++    assert(accounts.front()->get_user_id() == "KEEP");
+     assert(!error.empty());
+ 
+     writeFile(accountsPath, "CUSTOMER|BAD-COUNT|user|pass|Tên|0900000000|x|0\n");
+     assert(!FileManager::docDanhSachUser(accounts, accountsPath.string(), error));
+     assert(accounts.size() == 1);
+-    assert(accounts[0]->get_user_id() == "KEEP");
++    assert(accounts.front()->get_user_id() == "KEEP");
+     assert(!error.empty());
+ 
+     auto invalidCustomer = std::make_shared<Customer>(
+         "INVALID", "invalid", "pw", "Invalid", "0900000005");
+     invalidCustomer->setStatistics(-1, 0);
+-    std::vector<std::shared_ptr<User>> invalidAccounts{invalidCustomer};
++    LinkedList<std::shared_ptr<User>> invalidAccounts;
++    invalidAccounts.push_back(invalidCustomer);
+     const std::string accountsBeforeInvalidSave = readFile(accountsPath);
+     assert(!FileManager::ghiDanhSachUser(
+         invalidAccounts, accountsPath.string(), error));
+@@ -214,10 +215,11 @@ int main() {
+     auto customer = std::make_shared<Customer>(
+         "US-VN", "khach", u8"mật khẩu", u8"Tên|có dấu", "0900000002");
+     customer->setStatistics(8, 2);
+-    std::vector<std::shared_ptr<User>> accountsToSave{customer};
++    LinkedList<std::shared_ptr<User>> accountsToSave;
++    accountsToSave.push_back(customer);
+     assert(FileManager::ghiDanhSachUser(
+         accountsToSave, accountsRoundTripPath.string(), error));
+-    std::vector<std::shared_ptr<User>> loadedAccounts;
++    LinkedList<std::shared_ptr<User>> loadedAccounts;
+     assert(FileManager::docDanhSachUser(
+         loadedAccounts, accountsRoundTripPath.string(), error));
+     assert(loadedAccounts.size() == 1);
+@@ -237,7 +239,7 @@ int main() {
+     assert(FileManager::docDanhSachUser(
+         loadedAccounts, legacyAccountsPath.string(), error));
+     assert(loadedAccounts.size() == 2);
+-    loadedCustomer = std::dynamic_pointer_cast<Customer>(loadedAccounts[0]);
++    loadedCustomer = std::dynamic_pointer_cast<Customer>(loadedAccounts.front());
+     assert(loadedCustomer);
+     assert(loadedCustomer->getBookingCount() == 0);
+ 
+@@ -261,16 +263,16 @@ int main() {
+     assert(!error.empty());
+ 
+     const std::filesystem::path missingAccounts = "data/missing-accounts.txt";
+-    std::vector<std::shared_ptr<User>> emptyAccounts;
++    LinkedList<std::shared_ptr<User>> emptyAccounts;
+     assert(FileManager::docDanhSachUser(emptyAccounts, missingAccounts.string()));
+-    assert(emptyAccounts.empty());
++    assert(emptyAccounts.isEmpty());
+     assert(!std::filesystem::exists(missingAccounts));
+ 
+     const std::filesystem::path emptyAccountsPath = "data/empty-accounts.txt";
+     writeFile(emptyAccountsPath, "");
+     assert(FileManager::docDanhSachUser(
+         emptyAccounts, emptyAccountsPath.string(), error));
+-    assert(emptyAccounts.empty());
++    assert(emptyAccounts.isEmpty());
+     assert(readFile(emptyAccountsPath).empty());
+ 
+     const std::filesystem::path tournamentsPath = "data/tournaments.txt";
+diff --git a/tests/test_task07_validation.cpp b/tests/test_task07_validation.cpp
+index ad9bf43..b131f65 100644
+--- a/tests/test_task07_validation.cpp
++++ b/tests/test_task07_validation.cpp
+@@ -41,8 +41,8 @@ int main() {
+ 
+     std::string nextId = accService.generateNextUserId();
+     std::cout << "Next User ID generated: " << nextId << std::endl;
+-    for (const auto& u : accService.getAccounts()) {
+-        assert(u->get_user_id() != nextId);
++    for (auto* n = accService.getAccounts().get_head(); n; n = n->next) {
++        assert(n->data->get_user_id() != nextId);
+     }
+ 
+     // SĐT sai format (< 10 số, không bắt đầu bằng 0, có chữ)
+@@ -103,12 +103,21 @@ int main() {
+                         "0909876543", "2020-01-01", "08:00", "09:00", 60, 100000, "CONFIRMED"});
+     assert(bookingRepo.saveAll(bookings, err));
+     assert(!bookingService.cancelBooking("BK-TEST-PAST", "US02", err));
+-    assert(err.find(u8"đã kết thúc") != std::string::npos);
++    assert(err.find(u8"đã bắt đầu") != std::string::npos);
+     assert(bookingRepo.loadAll(bookings, err));
+     const auto* pastBooking = bookings.findIf([](const auto& item) { return item.bookingId == "BK-TEST-PAST"; });
+     assert(pastBooking && pastBooking->status == "CONFIRMED");
+     assert(bookingRepo.saveAll(originalBookings, err));
+ 
++    // Ca đang diễn ra (đã bắt đầu, chưa kết thúc) cũng không được hủy.
++    auto running = originalBookings;
++    running.push_back({"BK-TEST-RUNNING", "S5-04", "US09", "US02", "Khách kiểm thử",
++                       "0909876543", DateTime::today(), "00:00", "23:59", 1439, 100000, "CONFIRMED"});
++    assert(bookingRepo.saveAll(running, err));
++    assert(!bookingService.cancelBooking("BK-TEST-RUNNING", "US02", err));
++    assert(err.find(u8"đã bắt đầu") != std::string::npos);
++    assert(bookingRepo.saveAll(originalBookings, err));
++
+     // Quyền hủy booking: Khách hàng khác không thể hủy đơn của người khác
+     assert(!bookingService.cancelBooking("BK-000006", "US_WRONG_CUSTOMER", err));
+     std::cout << "[PASS] Blocked cancellation by unauthorized customer: " << err << std::endl;

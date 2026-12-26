@@ -130,12 +130,12 @@ bool BookingService::cancelBooking(const std::string& bookingId,
         }
         if (!domainBooking.cancel(customerId, error)) return false;
         if (DateTime::toIsoDate(booking->date).empty() ||
-            !DateTime::isValidTime(booking->endTime)) {
-            error = u8"Không thể xác định thời điểm kết thúc ca đặt sân.";
+            !DateTime::isValidTime(booking->startTime)) {
+            error = u8"Không thể xác định thời điểm bắt đầu ca đặt sân.";
             return false;
         }
-        if (DateTime::isPastSlot(booking->date, booking->endTime)) {
-            error = u8"Ca đặt sân đã kết thúc, không thể hủy.";
+        if (DateTime::isPastSlot(booking->date, booking->startTime)) {
+            error = u8"Ca đặt sân đã bắt đầu hoặc đã qua, không thể hủy.";
             return false;
         }
         *booking = BookingRepository::toRecord(domainBooking);

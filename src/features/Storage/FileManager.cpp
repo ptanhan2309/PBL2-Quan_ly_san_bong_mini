@@ -9,7 +9,6 @@
 #include <limits>
 #include <stdexcept>
 #include <system_error>
-#include <vector>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -20,19 +19,22 @@
 
 namespace {
 
-std::vector<std::string> tachChuoi(const std::string& str, char delimiter) {
-    std::vector<std::string> tokens;
+// Trả về tổng số trường; chỉ ghi tối đa capacity trường vào mảng.
+std::size_t tachChuoi(const std::string& str, char delimiter,
+                      std::string* fields, std::size_t capacity) {
+    std::size_t count = 0;
     std::string::size_type start = 0;
     while (true) {
         const std::string::size_type separator = str.find(delimiter, start);
-        if (separator == std::string::npos) {
-            tokens.push_back(str.substr(start));
-            break;
+        if (count < capacity) {
+            fields[count] = str.substr(start, separator == std::string::npos
+                                                  ? std::string::npos
+                                                  : separator - start);
         }
-        tokens.push_back(str.substr(start, separator - start));
+        ++count;
+        if (separator == std::string::npos) return count;
         start = separator + 1;
     }
-    return tokens;
 }
 
 bool parseSoNguyenKhongAm(const std::string& value, int& result) {
@@ -401,7 +403,7 @@ bool FileManager::restoreFile(const std::string& backupPath,
 }
 
 bool FileManager::docDanhSachUser(
-    std::vector<std::shared_ptr<User>>& danhSach,
+    LinkedList<std::shared_ptr<User>>& danhSach,
     const std::string& filePath
 ) {
     std::string ignoredError;
@@ -409,7 +411,7 @@ bool FileManager::docDanhSachUser(
 }
 
 bool FileManager::docDanhSachUser(
-    std::vector<std::shared_ptr<User>>& danhSach,
+    LinkedList<std::shared_ptr<User>>& danhSach,
     const std::string& filePath,
     std::string& error
 ) {
@@ -424,25 +426,26 @@ bool FileManager::docDanhSachUser(
         return true;
     }
 
-    std::vector<std::shared_ptr<User>> loadedAccounts;
+    LinkedList<std::shared_ptr<User>> loadedAccounts;
     size_t lineNumber = 0;
     for (auto* node = lines.get_head(); node != nullptr; node = node->next) {
         ++lineNumber;
         const std::string& line = node->data;
         if (line.empty() || line[0] == '#') continue;
 
-        const std::vector<std::string> parts = tachChuoi(line, '|');
+        std::string parts[14];
+        const std::size_t partCount = tachChuoi(line, '|', parts, 14);
         if (parts[0] == "CUSTOMER") {
-            if (parts.size() < 6 || parts.size() > 8) {
+            if (partCount < 6 || partCount > 8) {
                 error = "Bản ghi CUSTOMER sai số trường tại dòng " +
                         std::to_string(lineNumber) + ".";
                 return false;
             }
             int bookingCount = 0;
             int cancelCount = 0;
-            if ((parts.size() >= 7 &&
+            if ((partCount >= 7 &&
                  !parseSoNguyenKhongAm(parts[6], bookingCount)) ||
-                (parts.size() == 8 &&
+                (partCount == 8 &&
                  !parseSoNguyenKhongAm(parts[7], cancelCount))) {
                 error = "Thống kê CUSTOMER không hợp lệ tại dòng " +
                         std::to_string(lineNumber) + ".";
@@ -453,15 +456,15 @@ bool FileManager::docDanhSachUser(
             customer->setStatistics(bookingCount, cancelCount);
             loadedAccounts.push_back(customer);
         } else if (parts[0] == "OWNER") {
-            if (parts.size() < 12 || parts.size() > 14) {
+            if (partCount < 12 || partCount > 14) {
                 error = "Bản ghi OWNER sai số trường tại dòng " +
                         std::to_string(lineNumber) + ".";
                 return false;
             }
-            const bool has60 = parts.size() <= 12 || parts[12] == "1";
-            const bool has90 = parts.size() <= 13 || parts[13] == "1";
-            if ((parts.size() > 12 && parts[12] != "0" && parts[12] != "1") ||
-                (parts.size() > 13 && parts[13] != "0" && parts[13] != "1")) {
+            const bool has60 = partCount <= 12 || parts[12] == "1";
+            const bool has90 = partCount <= 13 || parts[13] == "1";
+            if ((partCount > 12 && parts[12] != "0" && parts[12] != "1") ||
+                (partCount > 13 && parts[13] != "0" && parts[13] != "1")) {
                 error = "Cấu hình khung giờ OWNER không hợp lệ tại dòng " +
                         std::to_string(lineNumber) + ".";
                 return false;
@@ -483,7 +486,7 @@ bool FileManager::docDanhSachUser(
 }
 
 bool FileManager::ghiDanhSachUser(
-    const std::vector<std::shared_ptr<User>>& danhSach,
+    const LinkedList<std::shared_ptr<User>>& danhSach,
     const std::string& filePath
 ) {
     std::string ignoredError;
@@ -491,14 +494,16 @@ bool FileManager::ghiDanhSachUser(
 }
 
 bool FileManager::ghiDanhSachUser(
-    const std::vector<std::shared_ptr<User>>& danhSach,
+    const LinkedList<std::shared_ptr<User>>& danhSach,
     const std::string& filePath,
     std::string& error
 ) {
     error.clear();
     LinkedList<std::string> lines;
-    for (size_t index = 0; index < danhSach.size(); ++index) {
-        const std::shared_ptr<User>& user = danhSach[index];
+    std::size_t index = 0;
+    for (auto* node = danhSach.get_head(); node != nullptr;
+         node = node->next, ++index) {
+        const std::shared_ptr<User>& user = node->data;
         if (!user) {
             error = "Tài khoản rỗng tại vị trí " + std::to_string(index) + ".";
             return false;
