@@ -24,19 +24,15 @@ int main() {
     assert(tournamentService.loadAllTournaments(list, err));
     assert(list.size() > 0);
 
-    // 2. Test buildMatchScheduleQueue (uses self-implemented Queue)
-    Queue<TournamentMatch> schedule = tournamentService.buildMatchScheduleQueue(
-        "GD-TEST", "2026-11-20", "18:00", 4
-    );
-    assert(schedule.size() == 2);
-    assert(!schedule.isEmpty());
-    assert(schedule.front().getHomeTeamId() == "TM-01");
-    assert(schedule.front().getStartTime() == "18:00");
-    assert(schedule.dequeue());
-    assert(schedule.front().getHomeTeamId() == "TM-03");
-    assert(schedule.front().getStartTime() == "19:30");
-    assert(schedule.dequeue());
-    assert(schedule.isEmpty());
+    // 2. Hàng đợi chờ duyệt giữ thứ tự gửi và bỏ qua giải đã duyệt.
+    LinkedList<Tournament> samples;
+    samples.push_back(Tournament("GD-A", "US02", "A"));
+    samples.push_back(Tournament("GD-B", "US02", "B", "", "", "", "", TournamentStatus::CONFIRMED));
+    samples.push_back(Tournament("GD-C", "US02", "C"));
+    Queue<std::string> pending = TournamentService::taoHangDoiChoDuyet(samples);
+    assert(pending.size() == 2 && pending.front() == "GD-A");
+    assert(pending.dequeue());
+    assert(pending.front() == "GD-C");
 
     // 3. Test checkOverlap with existing tournament on field S7-01
     // GD-01 is 15/10/2026 - 20/10/2026, status = 2 (DangDienRa), slot: 17:30 - 21:00

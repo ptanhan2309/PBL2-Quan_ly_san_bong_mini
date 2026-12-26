@@ -28,7 +28,13 @@ std::vector<GiaiDauInfo> Facade::getDanhSachGiaiDau() const {
 
 std::vector<GiaiDauInfo> Facade::getYeuCauGiaiDauChoDuyet() const {
     std::vector<GiaiDauInfo> ds;
-    for (const auto& g : getDanhSachGiaiDau()) if (g.trangThai == TrangThaiGiaiDau::ChoDuyet) ds.push_back(g);
+    const std::vector<GiaiDauInfo> cuaChuSan = getDanhSachGiaiDau();
+    // Lấy ra từ bản sao hàng đợi để giữ thứ tự gửi mà không làm mất hàng đợi gốc.
+    for (Queue<std::string> q = hangDoiChoDuyet_; !q.isEmpty(); q.dequeue()) {
+        for (const auto& g : cuaChuSan) {
+            if (g.maGiai == q.front()) { ds.push_back(g); break; }
+        }
+    }
     return ds;
 }
 

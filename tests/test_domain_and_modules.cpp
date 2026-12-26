@@ -5,7 +5,6 @@
 #include "Core/Core.h"
 #include "Field/Field.h"
 #include "Tournament/Tournament.h"
-#include "Tournament/TournamentMatch.h"
 
 #include <cassert>
 #include <iostream>
@@ -55,23 +54,14 @@ int main() {
     assert(booking.isCancelled());
     assert(!booking.canBeCompletedBy("US01", error));
 
-    std::cout << "[TEST] Kiểm tra Tournament và Match...\n";
+    std::cout << "[TEST] Kiểm tra Tournament...\n";
     Tournament tournament("GD-TEST", "0901112223", "Giai Test", "S5-01",
                           "2026-11-10", "2026-11-15", "",
                           TournamentStatus::REQUESTED);
     assert(tournament.isPending());
-    assert(tournament.conflictsWithDate("2026-11-12"));
-    assert(!tournament.conflictsWithDate("2026-11-20"));
     tournament.confirm("BK-CONFIRMED");
     assert(tournament.isApproved());
 
-    TournamentMatch match("MTH-01", "GD-TEST", "TM-01", "TM-02",
-                          1, "2026-11-10", "18:00");
-    assert(!match.isPlayed());
-    match.setResult(3, 1);
-    assert(match.isPlayed());
-    assert(match.getWinnerTeamId() == "TM-01");
-    assert(!match.isDraw());
 
     std::cout << "ALL DOMAIN TESTS PASSED!\n";
     return 0;

@@ -80,7 +80,7 @@ Màn hình Dear ImGui → Facade → Service → Repository → FileManager → 
 | --- | --- | --- |
 | `LinkedList<T>` | Danh sách bản ghi repository và chi tiết booking. Phù hợp với luồng nạp, duyệt tuần tự và nối bản ghi. | Thêm đầu/cuối O(1). Tìm, xóa theo điều kiện, bỏ phần tử cuối và sao chép O(N). |
 | `HashTable<K,V>` | `CustomerRepository` lập chỉ mục theo mã người dùng và số điện thoại. `ScheduleIndex` ánh xạ cặp sân/ngày tới cây lịch. Xử lý va chạm bằng danh sách liên kết. | Tra cứu, thêm, xóa trung bình O(1), xấu nhất O(N). Mở rộng bảng và phân phối lại khóa O(N) trung bình. Đọc và dựng chỉ mục lần đầu là chi phí riêng. |
-| `Queue<T>` | `TournamentService::buildMatchScheduleQueue` phát các cặp trận theo thứ tự FIFO. Hàm này có test riêng. | Thêm, lấy và xem phần tử đầu O(1). Sao chép O(N). |
+| `Queue<T>` | `TournamentService::taoHangDoiChoDuyet` xếp mã giải chờ duyệt theo thứ tự gửi (FIFO) cho màn Giải đấu. | Thêm, lấy và xem phần tử đầu O(1). Sao chép O(N). |
 | `AVLTree<K,V>` | `ScheduleIndex` giữ các khoảng bận theo giờ bắt đầu trong từng sân/ngày. `SuggestionService` giữ một phương án tốt nhất cho mỗi giờ bắt đầu. `VenueService::getFacilitySlots` lấy các giờ bắt đầu đã khử trùng theo thứ tự. | Tìm, chèn, xóa và tìm khóa ngay trước một mốc O(log N). Duyệt có thứ tự O(N). |
 | `TopK<T,K,Better>` | `SuggestionService` giữ tối đa ba gợi ý bằng heap có phương án kém nhất đang giữ ở gốc. | Mỗi lần đưa ứng viên vào tốn tối đa O(log K), trích kết quả O(K log K), bộ nhớ O(K). |
 

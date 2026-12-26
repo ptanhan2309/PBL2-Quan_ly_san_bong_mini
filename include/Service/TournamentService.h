@@ -4,30 +4,26 @@
 #include "Core/LinkedList.h"
 #include "Core/Queue.h"
 #include "Tournament/Tournament.h"
-#include "Tournament/TournamentMatch.h"
 
 class TournamentRepository;
 class VenueRepository;
 
 // LÝ DO CHỌN: TournamentService tập trung vòng đời yêu cầu giải, quyết định của chủ sân,
-// kiểm tra trùng lịch và tạo hàng đợi lịch trận cho giải đã được duyệt.
+// kiểm tra trùng lịch và xếp các yêu cầu chờ duyệt theo thứ tự gửi.
 class TournamentService {
 private:
     TournamentRepository& tournament_repository_;
     const VenueRepository& venue_repository_;
 
     bool validateSchedule(const Tournament& tournament, std::string& error) const;
+    bool confirmTournament(Tournament& tournament, const std::string& bookingId, std::string& error);
 
 public:
     TournamentService(TournamentRepository& tournamentRepository,
                       const VenueRepository& venueRepository);
 
-    bool requestTournament(const Tournament& tournament, std::string& error);
-    bool confirmTournament(Tournament& tournament, const std::string& bookingId, std::string& error);
-    Queue<TournamentMatch> buildMatchScheduleQueue(const std::string& tournamentId,
-                                                   const std::string& date,
-                                                   const std::string& firstStart,
-                                                   int teamCount) const;
+    // LÝ DO CHỌN Queue: yêu cầu gửi trước được hiển thị trước (FIFO).
+    static Queue<std::string> taoHangDoiChoDuyet(const LinkedList<Tournament>& tournaments);
 
     bool loadAllTournaments(LinkedList<Tournament>& tournaments, std::string& error) const;
     bool getTournamentById(const std::string& tournamentId, Tournament& out, std::string& error) const;

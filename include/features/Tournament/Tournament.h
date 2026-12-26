@@ -75,7 +75,6 @@ public:
     bool isRejected() const;
     bool isPending() const;
     bool isFinished() const;
-    bool conflictsWithDate(const std::string& date) const;
 };
 
 #endif

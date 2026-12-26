@@ -132,6 +132,7 @@ void Facade::refreshCache() {
         std::cerr << "Không thể nạp danh sách giải đấu: " << err << '\n';
     }
     for (auto* n = tourList.get_head(); n; n = n->next) danhSachGiaiDau_.push_back(toGiaiDauInfo(n->data));
+    hangDoiChoDuyet_ = TournamentService::taoHangDoiChoDuyet(tourList);
 }
 void Facade::loadData() {
     if (!daNapDuLieu_) {

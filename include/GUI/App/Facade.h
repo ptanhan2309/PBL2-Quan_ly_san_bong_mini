@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Core/Queue.h"
 #include <map>
 #include <memory>
 #include <string>
@@ -323,6 +324,7 @@ private:
     std::vector<DanhGiaInfo> danhSachDanhGia_;
     // Bộ nhớ quản lý giải đấu & sự kiện
     std::vector<GiaiDauInfo> danhSachGiaiDau_;
+    Queue<std::string> hangDoiChoDuyet_;  // Mã giải chờ duyệt, theo thứ tự gửi.
 };
 }  // namespace GUI::App
 

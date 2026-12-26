@@ -32,15 +32,6 @@ TournamentService::TournamentService(TournamentRepository& tournamentRepository,
     : tournament_repository_(tournamentRepository),
       venue_repository_(venueRepository) {}
 
-bool TournamentService::requestTournament(const Tournament& tournament,
-                                          std::string& error) {
-    if (!tournament.isPending()) {
-        error = u8"Yêu cầu mới phải ở trạng thái chờ duyệt.";
-        return false;
-    }
-    return validateSchedule(tournament, error) && tournament_repository_.save(tournament, error);
-}
-
 bool TournamentService::confirmTournament(Tournament& tournament,
                                           const std::string& bookingId,
                                           std::string& error) {
@@ -58,39 +49,14 @@ bool TournamentService::confirmTournament(Tournament& tournament,
     return true;
 }
 
-Queue<TournamentMatch> TournamentService::buildMatchScheduleQueue(
-    const std::string& tournamentId,
-    const std::string& date,
-    const std::string& firstStart,
-    int teamCount
-) const {
-    Queue<TournamentMatch> queue;
-    if (teamCount < 2) return queue;
-    int hour = 8, minute = 0;
-    if (firstStart.length() == 5 && firstStart[2] == ':') {
-        try {
-            hour = std::stoi(firstStart.substr(0, 2));
-            minute = std::stoi(firstStart.substr(3, 2));
-        } catch (...) {}
+Queue<std::string> TournamentService::taoHangDoiChoDuyet(
+    const LinkedList<Tournament>& tournaments) {
+    // Tệp dữ liệu ghi nối tiếp nên thứ tự duyệt chính là thứ tự gửi yêu cầu.
+    Queue<std::string> pending;
+    for (auto* n = tournaments.get_head(); n; n = n->next) {
+        if (n->data.isPending()) pending.enqueue(n->data.getTournamentId());
     }
-    int matchIndex = 1;
-    for (int i = 1; i <= teamCount; i += 2) {
-        if (i + 1 > teamCount) break;
-        char homeId[32], awayId[32], matchId[32], timeBuf[16];
-        std::snprintf(homeId, sizeof(homeId), "TM-%02d", i);
-        std::snprintf(awayId, sizeof(awayId), "TM-%02d", i + 1);
-        std::snprintf(matchId, sizeof(matchId), "MTH-%s-%02d",
-                      tournamentId.c_str(), matchIndex);
-        std::snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d", hour, minute);
-        queue.enqueue(TournamentMatch(
-            matchId, tournamentId, homeId, awayId, 1, date, timeBuf, 0, 0, false
-        ));
-        minute += 90;
-        hour += minute / 60;
-        minute %= 60;
-        ++matchIndex;
-    }
-    return queue;
+    return pending;
 }
 
 bool TournamentService::loadAllTournaments(LinkedList<Tournament>& tournaments,
