@@ -33,9 +33,12 @@ inline Tournament toTournament(const GiaiDauInfo& g, TournamentStatus st) {
 }
 
 inline GiaiDauInfo toGiaiDauInfo(const Tournament& t) {
+    const auto status = t.getStatus() == TournamentStatus::CANCELLED
+        ? (t.getRejectReason().empty() ? TrangThaiGiaiDau::DaHuy : TrangThaiGiaiDau::TuChoi)
+        : static_cast<TrangThaiGiaiDau>(static_cast<int>(t.getStatus()));
     return {t.getTournamentId(), t.getName(), t.getRequesterName(), t.getRequesterUserId(),
             t.getStartDate(), t.getEndDate(), t.getRequestedFieldId(), t.getTimeSlot(),
-            t.getNote(), t.getRejectReason(), static_cast<TrangThaiGiaiDau>(static_cast<int>(t.getStatus()))};
+            t.getNote(), t.getRejectReason(), status};
 }
 
 inline DonDatSanInfo toBookingInfo(const ReportBookingRecord& record) {
@@ -43,6 +46,7 @@ inline DonDatSanInfo toBookingInfo(const ReportBookingRecord& record) {
     b.maDon = record.bookingId; b.maSan = record.fieldId; b.ownerUserId = record.ownerUserId;
     b.customerId = record.customerId; b.tenKhachHang = record.customerName; b.sdt = record.customerPhone;
     b.ngay = record.date; b.khungGio = record.timeSlot.empty() ? (record.startTime + " - " + record.endTime) : record.timeSlot;
+    b.gioKetThuc = record.endTime;
     b.thoiLuongPhut = record.durationMinutes; b.giaTien = static_cast<int>(record.amountVnd); b.trangThai = record.status;
     return b;
 }

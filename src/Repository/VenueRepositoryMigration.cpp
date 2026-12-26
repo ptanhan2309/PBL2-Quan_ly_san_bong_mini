@@ -1,3 +1,4 @@
+#include "Core/DateTime.h"
 #include "Repository/VenueRepository.h"
 #include "VenueRepositoryInternal.h"
 #include <cstdio>
@@ -70,10 +71,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                 for (int minute = 6 * 60;
                      minute + duration <= 23 * 60;
                      minute += 30) {
-                    const int hour = minute / 60;
-                    const int min = minute % 60;
-                    char start[6];
-                    std::snprintf(start, sizeof(start), "%02d:%02d", hour, min);
+                    const std::string start = DateTime::formatMinutes(minute);
                     bool exists = false;
                     for (auto* priceNode = prices.get_head();
                          priceNode != nullptr;
@@ -88,7 +86,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                         }
                     }
                     if (exists) continue;
-                    const bool peak = hour >= 17 && hour < 21;
+                    const bool peak = minute >= 17 * 60 && minute < 21 * 60;
                     long long base = static_cast<long long>(size) * 40000LL;
                     if (facility.ownerId != "US01") base += 50000LL;
                     VenuePriceRecord price;

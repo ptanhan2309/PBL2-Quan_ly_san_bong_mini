@@ -217,11 +217,10 @@ bool Calendar(
 
             drawList->AddRectFilled(p0, p1, IM_COL32(248, 249, 250, 160), 4.0f);
 
-            char buf[8];
-            std::snprintf(buf, sizeof(buf), "%d", dPrev);
-            ImVec2 tSize = ImGui::CalcTextSize(buf);
+            const std::string dayLabel = std::to_string(dPrev);
+            ImVec2 tSize = ImGui::CalcTextSize(dayLabel.c_str());
             ImVec2 tPos(p0.x + (cellW - tSize.x) * 0.5f, p0.y + (cellH - tSize.y) * 0.5f);
-            drawList->AddText(tPos, IM_COL32(180, 185, 190, 200), buf);
+            drawList->AddText(tPos, IM_COL32(180, 185, 190, 200), dayLabel.c_str());
 
             ImGui::Dummy(ImVec2(cellW, cellH));
             curCol++;
@@ -276,14 +275,13 @@ bool Calendar(
             }
 
             // 3. Số ngày
-            char buf[8];
-            std::snprintf(buf, sizeof(buf), "%d", d);
-            ImVec2 tSize = ImGui::CalcTextSize(buf);
+            const std::string dayLabel = std::to_string(d);
+            ImVec2 tSize = ImGui::CalcTextSize(dayLabel.c_str());
             float tPosY = eventsToday.empty() ? (p0.y + (cellH - tSize.y) * 0.5f) : (p0.y + 6.0f);
             ImVec2 tPos(p0.x + (cellW - tSize.x) * 0.5f, tPosY);
 
             ImU32 textCol = isSelected ? IM_COL32(27, 138, 90, 255) : IM_COL32(31, 41, 55, 255);
-            drawList->AddText(tPos, textCol, buf);
+            drawList->AddText(tPos, textCol, dayLabel.c_str());
 
             // 4. Chấm màu sự kiện (vẽ tối đa 3 chấm nhỏ bên dưới số ngày)
             if (!eventsToday.empty()) {
@@ -340,11 +338,10 @@ bool Calendar(
 
                 drawList->AddRectFilled(p0, p1, IM_COL32(248, 249, 250, 160), 4.0f);
 
-                char buf[8];
-                std::snprintf(buf, sizeof(buf), "%d", k);
-                ImVec2 tSize = ImGui::CalcTextSize(buf);
+                const std::string dayLabel = std::to_string(k);
+                ImVec2 tSize = ImGui::CalcTextSize(dayLabel.c_str());
                 ImVec2 tPos(p0.x + (cellW - tSize.x) * 0.5f, p0.y + (cellH - tSize.y) * 0.5f);
-                drawList->AddText(tPos, IM_COL32(180, 185, 190, 200), buf);
+                drawList->AddText(tPos, IM_COL32(180, 185, 190, 200), dayLabel.c_str());
 
                 ImGui::Dummy(ImVec2(cellW, cellH));
             }

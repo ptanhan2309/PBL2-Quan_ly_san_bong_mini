@@ -106,7 +106,7 @@ int main() {
 
     // 8. TournamentService: Single Responsibility = Tournament requests and decisions
     TournamentRepository tourRepo(fm, venueRepo);
-    TournamentService tourService(tourRepo, bookingRepo);
+    TournamentService tourService(tourRepo, venueRepo);
     LinkedList<Tournament> tours;
     assert(tourService.loadAllTournaments(tours, err));
     std::cout << "[PASS] TournamentService: Tournaments and tournament matches isolated." << std::endl;

@@ -39,10 +39,8 @@ void GiaiScreen::onEnter() {
         {u8"Thao tác", 190.0f, ImGuiTableColumnFlags_WidthFixed}
     };
 
-    calendarState_.thang = 10;
-    calendarState_.nam = 2026;
-    calendarState_.ngayDangChon = "20/10/2026";
-    calendarState_.daKhoiTao = true;
+    calendarState_ = {};
+    calendarState_.ngayDangChon = ngayHienThi(DateTime::today());
 
     // Khởi tạo ngày mặc định cho Form thêm giải
     formNgayBatDau_ = ngayHienThi(DateTime::today());
@@ -177,13 +175,18 @@ void GiaiScreen::renderTabDanhSachGiai() {
                         Widgets::BadgeTrong(tt.c_str());
                     } else if (tt == u8"Đang diễn ra") {
                         Widgets::BadgeNoiBat(tt.c_str());
-                    } else if (tt == u8"Bị từ chối") {
+                    } else if (tt == u8"Bị từ chối" || tt == u8"Đã hủy") {
                         Widgets::BadgeCanhBao(tt.c_str());
                     } else {
                         Widgets::Badge(tt.c_str(), GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::DarkText);
                     }
                 } else if (col == 7) {
                     // Cột Thao tác: Sửa / Hủy
+                    const auto& status = row.oDuLieu[6];
+                    if (status == u8"Đã hủy" || status == u8"Bị từ chối" || status == u8"Đã kết thúc") {
+                        ImGui::TextDisabled("--");
+                        return;
+                    }
                     std::string btnEditId = u8"Sửa##" + row.id;
                     std::string btnCancelId = u8"Hủy##" + row.id;
 

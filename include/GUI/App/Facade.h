@@ -71,6 +71,7 @@ struct DonDatSanInfo {
     int thoiLuongPhut = 90;
     int giaTien = 0;
     std::string trangThai;   // "Đã xác nhận", "Đã hoàn thành", "Đã hủy"
+    std::string gioKetThuc;
 };
 // Cấu trúc dữ liệu Khách hàng
 struct KhachHangInfo {
@@ -96,7 +97,8 @@ enum class TrangThaiGiaiDau {
     DaDuyet,       // Đã phê duyệt, sẵn sàng tổ chức
     DangDienRa,    // Đang trong thời gian thi đấu
     DaKetThuc,     // Đã bế mạc kết thúc
-    TuChoi         // Bị từ chối (trùng lịch sân hoặc quy định)
+    TuChoi,        // Bị từ chối (trùng lịch sân hoặc quy định)
+    DaHuy          // Đã hủy
 };
 // Cấu trúc dữ liệu Giải đấu / Sự kiện sân bóng
 struct GiaiDauInfo {

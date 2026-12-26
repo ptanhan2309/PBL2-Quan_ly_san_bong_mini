@@ -1,4 +1,4 @@
-# Đầu ra build. Giữ thư mục để Makefile có thể tạo response file.
+# Đầu ra build. Makefile tự tạo thư mục khi cần.
 /build/*
 !/build/.gitkeep
 

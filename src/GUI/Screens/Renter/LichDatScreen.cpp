@@ -1,5 +1,7 @@
 ﻿#include "GUI/Screens/Renter/LichDatScreen.h"
 #include "GUI/App/ViewFormat.h"
+#include "Booking/Booking.h"
+#include "Core/DateTime.h"
 
 #include <chrono>
 #include <ctime>
@@ -22,10 +24,11 @@ namespace GUI::Screens::Renter {
 namespace {
 
 std::string trangThaiHienThi(const std::string& status) {
-    if (status == "PENDING") return u8"Chờ xác nhận";
-    if (status == "CONFIRMED") return u8"Đã xác nhận";
-    if (status == "COMPLETED" || status == u8"Đã hoàn tất" || status == u8"Đã thanh toán") return u8"Đã hoàn thành";
-    if (status == "CANCELLED") return u8"Đã hủy";
+    const auto normalized = Booking::textToStatus(status);
+    if (normalized == BookingStatus::CONFIRMED) return u8"Đã xác nhận";
+    if (normalized == BookingStatus::COMPLETED) return u8"Đã hoàn thành";
+    if (normalized == BookingStatus::CANCELLED) return u8"Đã hủy";
+    if (status == "PENDING" || status == u8"Chờ duyệt") return u8"Chờ xác nhận";
     return status;
 }
 
@@ -140,7 +143,7 @@ void LichDatScreen::reloadViewModel() {
             don.khungGio,
             dinhDangTien(don.giaTien),
             don.trangThai,
-            "" // Cột nút hủy
+            don.gioKetThuc // Dùng để xác định có hiển thị nút hủy
         };
         tableRows_.push_back(row);
     }
@@ -206,7 +209,11 @@ void LichDatScreen::renderTableDonDat() {
                 Widgets::BookingStatusBadge(row.oDuLieu[5].c_str());
             } else if (col == 6) {
                 // Cột Thao tác: Nút Hủy
-                const bool coTheHuy = row.oDuLieu[5] == u8"Chờ xác nhận" || row.oDuLieu[5] == u8"Đã xác nhận" || row.oDuLieu[5] == u8"Chờ duyệt";
+                const bool coTheHuy =
+                    (row.oDuLieu[5] == u8"Chờ xác nhận" || row.oDuLieu[5] == u8"Đã xác nhận") &&
+                    !DateTime::toIsoDate(row.oDuLieu[2]).empty() &&
+                    DateTime::isValidTime(row.oDuLieu[6]) &&
+                    !DateTime::isPastSlot(row.oDuLieu[2], row.oDuLieu[6]);
                 if (coTheHuy) {
                     std::string btnCancelId = u8"Hủy đơn##" + row.id;
                     if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(80.0f, 24.0f))) {

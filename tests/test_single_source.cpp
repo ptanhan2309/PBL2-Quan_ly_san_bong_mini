@@ -41,12 +41,11 @@ int main() {
     // Kiểm tra yêu cầu Tournament được lưu và đọc lại từ cùng một nguồn dữ liệu.
     VenueRepository venueRepo(fm);
     TournamentRepository tournRepo(fm, venueRepo);
-    BookingRepository bookRepo(venueRepo);
-    TournamentService tournService(tournRepo, bookRepo);
+    TournamentService tournService(tournRepo, venueRepo);
 
     const std::string today = DateTime::today();
     Tournament t(
-        "GD-SSOT", testPhone, "Giai SSOT Cup", "S5-01",
+        "GD-SSOT", testPhone, "Giai SSOT Cup", "S5-04",
         TestDates::toDayMonthYear(TestDates::addDays(today, 1)),
         TestDates::toDayMonthYear(TestDates::addDays(today, 3)),
         "Giai thu nghiem single source of truth",

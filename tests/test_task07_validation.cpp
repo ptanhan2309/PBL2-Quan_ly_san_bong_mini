@@ -51,6 +51,11 @@ int main() {
     assert(!accService.registerCustomer("Khach Hang", "090123456a", "123456", err));
     // Mật khẩu ngắn (< 6 ký tự)
     assert(!accService.registerCustomer("Khach Hang", "0901112233", "123", err));
+    assert(!accService.registerCustomer("Khach Hang", "0901112233", "moi|123", err));
+    assert(!accService.resetPassword("0909876543", "moi|123", err));
+    assert(!accService.resetPassword("0909876543", "moi\n123", err));
+    assert(accService.loadAccounts(err));
+    assert(accService.authenticate("0909876543", "123456", err));
     // Tên trống
     assert(!accService.registerCustomer("", "0901112233", "123456", err));
     std::cout << "[PASS] Account registration validation verified." << std::endl;
@@ -90,6 +95,19 @@ int main() {
     std::string maintBkId;
     assert(!bookingService.createBooking(maintReq, maintBkId, err));
     std::cout << "[PASS] Blocked booking on inactive/maintenance field: " << err << std::endl;
+
+    LinkedList<VenueBookingRecord> bookings;
+    assert(bookingRepo.loadAll(bookings, err));
+    const auto originalBookings = bookings;
+    bookings.push_back({"BK-TEST-PAST", "S5-04", "US09", "US02", "Khách kiểm thử",
+                        "0909876543", "2020-01-01", "08:00", "09:00", 60, 100000, "CONFIRMED"});
+    assert(bookingRepo.saveAll(bookings, err));
+    assert(!bookingService.cancelBooking("BK-TEST-PAST", "US02", err));
+    assert(err.find(u8"đã kết thúc") != std::string::npos);
+    assert(bookingRepo.loadAll(bookings, err));
+    const auto* pastBooking = bookings.findIf([](const auto& item) { return item.bookingId == "BK-TEST-PAST"; });
+    assert(pastBooking && pastBooking->status == "CONFIRMED");
+    assert(bookingRepo.saveAll(originalBookings, err));
 
     // Quyền hủy booking: Khách hàng khác không thể hủy đơn của người khác
     assert(!bookingService.cancelBooking("BK-000006", "US_WRONG_CUSTOMER", err));
@@ -151,7 +169,7 @@ int main() {
     // =========================================================================
     std::cout << "\n--- [6. TOURNAMENT VALIDATION & CONFLICTS] ---" << std::endl;
     TournamentRepository tourRepo(fm, venueRepo);
-    TournamentService tourService(tourRepo, bookingRepo);
+    TournamentService tourService(tourRepo, venueRepo);
 
     // Ngày kết thúc trước ngày bắt đầu
     Tournament invalidDatesTour(

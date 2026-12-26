@@ -36,6 +36,10 @@ bool kiemTraMatKhauHopLe(const std::string& pass, std::string& error) {
         error = u8"Mật khẩu phải có ít nhất 6 ký tự.";
         return false;
     }
+    if (pass.find_first_of("|\r\n") != std::string::npos) {
+        error = u8"Mật khẩu không được chứa dấu | hoặc ký tự xuống dòng.";
+        return false;
+    }
     return true;
 }
 
@@ -152,6 +156,7 @@ bool AccountService::registerUser(const std::shared_ptr<User>& user,
         error = "Thong tin tai khoan khong hop le";
         return false;
     }
+    if (!kiemTraMatKhauHopLe(user->get_password(), error)) return false;
     for (const auto& existing : accounts_) {
         if (existing && existing->get_phone_number() == user->get_phone_number()) {
             error = "So dien thoai da duoc su dung";

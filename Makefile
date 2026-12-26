@@ -19,7 +19,7 @@ ifeq ($(OS),Windows_NT)
     GLFW_LIB := -Lthird_party/glfw/lib -lglfw3 -lopengl32 -lgdi32 -static-libgcc -static-libstdc++
     EXE_EXT := .exe
 else
-    GLFW_INCLUDE :=
+    GLFW_INCLUDE := -Ithird_party/glfw/include
     GLFW_LIB := -lglfw -lGL -ldl -lpthread
     EXE_EXT :=
 endif
@@ -28,14 +28,31 @@ GUI_CXXFLAGS := $(CXXFLAGS) -Ithird_party/imgui -Ithird_party/imgui/backends -It
 
 all: gui
 
+$(BUILD_DIR):
+	@mkdir -p "$@"
+
+# LÝ DO CHỌN: Tạo thư mục trước khi GNU Make mở tệp response.
+$(BUILD_DIR)/sources.rsp: FORCE | $(BUILD_DIR)
+	$(file >$@,$(BUSINESS_SOURCES) $(GUI_SOURCES) $(IMGUI_SOURCES))
+	@:
+
+$(BUILD_DIR)/biz_sources.rsp: FORCE | $(BUILD_DIR)
+	$(file >$@,$(BUSINESS_SOURCES))
+	@:
+
+$(BUILD_DIR)/facade_sources.rsp: FORCE | $(BUILD_DIR)
+	$(file >$@,$(BUSINESS_SOURCES) $(GUI_NO_MAIN) $(IMGUI_SOURCES))
+	@:
+
+FORCE:
+
+
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-gui:
+gui: $(BUILD_DIR)/sources.rsp
 	@test -f third_party/imgui/imgui.h || (echo "Loi: thieu third_party/imgui (Dear ImGui)."; exit 1)
 	@test -f third_party/glfw/include/GLFW/glfw3.h || (echo "Loi: thieu GLFW tai third_party/glfw/include."; exit 1)
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/sources.rsp,$(BUSINESS_SOURCES) $(GUI_SOURCES) $(IMGUI_SOURCES))
 	$(CXX) $(GUI_CXXFLAGS) -o $(GUI_TARGET) @$(BUILD_DIR)/sources.rsp $(GLFW_LIB)
 
 run: gui
@@ -55,7 +72,6 @@ test-core:
 	$(CXX) $(CXXFLAGS) tests/core/test_id_generator.cpp -o $(BUILD_DIR)/test_id_generator$(EXE_EXT)
 	$(BUILD_DIR)/test_id_generator$(EXE_EXT)
 
-# Target độc lập đến khi các khai báo trong AVLTree.h được cài thân hàm.
 test-avl-tree:
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/core/test_avl_tree.cpp -o $(BUILD_DIR)/test_avl_tree$(EXE_EXT)
@@ -70,88 +86,65 @@ test-schedule-index:
 		-o $(BUILD_DIR)/test_schedule_index$(EXE_EXT)
 	$(BUILD_DIR)/test_schedule_index$(EXE_EXT)
 
-test-schedule-regression:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-schedule-regression: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/core/test_schedule_rules.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_schedule_rules$(EXE_EXT)
 	$(BUILD_DIR)/test_schedule_rules$(EXE_EXT)
 
-test-booking:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-booking: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_booking_consistency.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_booking$(EXE_EXT)
 	$(BUILD_DIR)/test_booking$(EXE_EXT)
 
-test-customer:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-customer: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_customer.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_customer$(EXE_EXT)
 	$(BUILD_DIR)/test_customer$(EXE_EXT)
 
-test-customer-index:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-customer-index: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_customer_repository_index.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_customer_index$(EXE_EXT)
 	$(BUILD_DIR)/test_customer_index$(EXE_EXT)
 
-test-file-manager:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-file-manager: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_file_manager.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_file_manager$(EXE_EXT)
 	$(BUILD_DIR)/test_file_manager$(EXE_EXT)
 
-test-venue-images:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-venue-images: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_venue_images.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_venue_images$(EXE_EXT)
 	$(BUILD_DIR)/test_venue_images$(EXE_EXT)
 
 GUI_NO_MAIN := $(filter-out src/main_gui.cpp,$(GUI_SOURCES))
 
-test-facade:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/facade_sources.rsp,$(BUSINESS_SOURCES) $(GUI_NO_MAIN) $(IMGUI_SOURCES))
+test-facade: $(BUILD_DIR)/facade_sources.rsp
 	$(CXX) $(GUI_CXXFLAGS) tests/test_facade.cpp @$(BUILD_DIR)/facade_sources.rsp $(GLFW_LIB) -o $(BUILD_DIR)/test_facade$(EXE_EXT)
 	$(BUILD_DIR)/test_facade$(EXE_EXT)
 
-test-domain:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-domain: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_domain_and_modules.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_domain_and_modules$(EXE_EXT)
 	$(BUILD_DIR)/test_domain_and_modules$(EXE_EXT)
 
-test-service-responsibilities:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-service-responsibilities: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_service_responsibilities.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_service_responsibilities$(EXE_EXT)
 	$(BUILD_DIR)/test_service_responsibilities$(EXE_EXT)
 
-test-single-source:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-single-source: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_single_source.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_single_source$(EXE_EXT)
 	$(BUILD_DIR)/test_single_source$(EXE_EXT)
 
-test-task07-validation:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-task07-validation: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_task07_validation.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_task07_validation$(EXE_EXT)
 	$(BUILD_DIR)/test_task07_validation$(EXE_EXT)
 
-test-task08-di:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-task08-di: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_task08_di.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_task08_di$(EXE_EXT)
 	$(BUILD_DIR)/test_task08_di$(EXE_EXT)
 
-test-tournament:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-tournament: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_tournament.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_tournament$(EXE_EXT)
 	$(BUILD_DIR)/test_tournament$(EXE_EXT)
 
 test:
 	$(MAKE) test-core
+	$(MAKE) test-avl-tree
+	$(MAKE) test-schedule-index
+	$(MAKE) test-schedule-regression
 	$(MAKE) test-booking
 	$(MAKE) test-customer
 	$(MAKE) test-customer-index
@@ -169,10 +162,8 @@ test:
 clean:
 	rm -f $(BUILD_DIR)/*.o $(BUILD_DIR)/*.obj $(BUILD_DIR)/*.exe $(BUILD_DIR)/*.rsp
 
-.PHONY: all gui run run-gui test test-core test-avl-tree test-schedule-index test-booking test-customer test-customer-index test-file-manager test-venue-images test-facade test-domain test-service-responsibilities test-single-source test-task07-validation test-task08-di test-tournament clean
+.PHONY: FORCE test-schedule-regression test-suggestion all gui run run-gui test test-core test-avl-tree test-schedule-index test-booking test-customer test-customer-index test-file-manager test-venue-images test-facade test-domain test-service-responsibilities test-single-source test-task07-validation test-task08-di test-tournament clean
 
-test-suggestion:
-	@mkdir -p $(BUILD_DIR)
-	$(file >$(BUILD_DIR)/biz_sources.rsp,$(BUSINESS_SOURCES))
+test-suggestion: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_suggestion.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_suggestion$(EXE_EXT)
 	$(BUILD_DIR)/test_suggestion$(EXE_EXT)

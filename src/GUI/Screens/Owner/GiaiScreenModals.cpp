@@ -38,7 +38,7 @@ void GiaiScreen::renderModalXacNhanDuyet() {
             if (kq.ok) {
                 reloadViewModel();
             } else {
-                // Hiện Toast đỏ nội dung lỗi do nghiệp vụ trả về
+                Widgets::ToastLoi(kq.loi);
             }
         },
         u8"Phê duyệt",
@@ -71,6 +71,7 @@ void GiaiScreen::renderModalTuChoi() {
             if (kq.ok) {
                 reloadViewModel();
             } else {
+                Widgets::ToastLoi(kq.loi);
             }
             ImGui::CloseCurrentPopup();
         }
@@ -127,6 +128,9 @@ void GiaiScreen::renderModalSuaGiai() {
             giaiDangSua_.maSan = sanBuf;
         }
 
+        Widgets::InputText(u8"Khung giờ mỗi ngày (HH:MM - HH:MM)", "##edit_time_slot",
+                           giaiDangSua_.khungGio);
+
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
@@ -137,6 +141,7 @@ void GiaiScreen::renderModalSuaGiai() {
                 reloadViewModel();
                 ImGui::CloseCurrentPopup();
             } else {
+                Widgets::ToastLoi(kq.loi);
             }
         }
 
@@ -152,7 +157,7 @@ void GiaiScreen::renderModalSuaGiai() {
 
 void GiaiScreen::renderModalHuyGiai() {
     std::string noiDung = u8"Bạn có chắc chắn muốn hủy bỏ giải đấu " + maGiaiCanHuy_ +
-                          u8"Thao tác này sẽ giải phóng toàn bộ khung giờ của sân bóng.";
+                          u8". Thao tác này sẽ giải phóng toàn bộ khung giờ của sân bóng.";
 
     Widgets::ModalXacNhan(
         u8"Xác nhận hủy giải đấu",
@@ -162,6 +167,7 @@ void GiaiScreen::renderModalHuyGiai() {
             if (kq.ok) {
                 reloadViewModel();
             } else {
+                Widgets::ToastLoi(kq.loi);
             }
         },
         u8"Xác nhận hủy",

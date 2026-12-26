@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdio>
 #include <ctime>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 
 #include "Core/DateTime.h"
@@ -43,16 +45,9 @@ int ngayThanhSo(const std::string& ngay) {
 }
 
 std::string dinhDangNgay(const std::tm& ngay) {
-    char buffer[11];
-    std::snprintf(
-        buffer,
-        sizeof(buffer),
-        "%02d/%02d/%04d",
-        ngay.tm_mday,
-        ngay.tm_mon + 1,
-        ngay.tm_year + 1900
-    );
-    return buffer;
+    std::ostringstream output;
+    output << std::put_time(&ngay, "%d/%m/%Y");
+    return output.str();
 }
 
 std::string phanNgay(const ReportBookingRecord& booking) {

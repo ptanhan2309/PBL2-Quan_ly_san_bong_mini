@@ -7,18 +7,20 @@
 #include "Tournament/TournamentMatch.h"
 
 class TournamentRepository;
-class BookingRepository;
+class VenueRepository;
 
 // LÝ DO CHỌN: TournamentService tập trung vòng đời yêu cầu giải, quyết định của chủ sân,
 // kiểm tra trùng lịch và tạo hàng đợi lịch trận cho giải đã được duyệt.
 class TournamentService {
 private:
     TournamentRepository& tournament_repository_;
-    BookingRepository& booking_repository_;
+    const VenueRepository& venue_repository_;
+
+    bool validateSchedule(const Tournament& tournament, std::string& error) const;
 
 public:
     TournamentService(TournamentRepository& tournamentRepository,
-                      BookingRepository& bookingRepository);
+                      const VenueRepository& venueRepository);
 
     bool requestTournament(const Tournament& tournament, std::string& error);
     bool confirmTournament(Tournament& tournament, const std::string& bookingId, std::string& error);

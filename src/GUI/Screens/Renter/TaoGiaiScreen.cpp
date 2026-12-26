@@ -1,5 +1,6 @@
 #include "GUI/Screens/Renter/TaoGiaiScreen.h"
 
+#include <algorithm>
 #include <ctime>
 #include <cstdio>
 #include <iomanip>
@@ -19,6 +20,7 @@
 #include "GUI/Widgets/FormValidator.h"
 #include "GUI/Widgets/InputFields.h"
 #include "GUI/Widgets/Toast.h"
+#include "GUI/Widgets/TimePicker.h"
 
 namespace GUI::Screens::Renter {
 
@@ -49,6 +51,7 @@ const char* tenTrangThaiGiai(GUI::App::TrangThaiGiaiDau tt) {
         case GUI::App::TrangThaiGiaiDau::DangDienRa: return u8"Đang diễn ra";
         case GUI::App::TrangThaiGiaiDau::DaKetThuc:  return u8"Đã kết thúc";
         case GUI::App::TrangThaiGiaiDau::TuChoi:     return u8"Bị từ chối";
+        case GUI::App::TrangThaiGiaiDau::DaHuy:      return u8"Đã hủy";
     }
     return u8"Không xác định";
 }
@@ -62,7 +65,9 @@ void TaoGiaiScreen::onEnter() {
     formNgayBatDau_ = ngayHienTai();
     formNgayKetThuc_ = ngayHienTai(1);
     formSoDoi_ = 8;
-    formLoaiSanIndex_ = 0;
+    formSanIndex_ = -1;
+    formGioBatDau_.clear();
+    formGioKetThuc_.clear();
     formGhiChu_.clear();
 
     tableCols_ = {
@@ -83,9 +88,22 @@ void TaoGiaiScreen::onExit() {
 void TaoGiaiScreen::reloadViewModel() {
     auto& facade = GUI::App::Facade::getInstance();
     User* curUser = GUI::App::Session::getInstance().getUser();
-    std::string sdt = curUser ? curUser->get_phone_number() : "0909876543";
+    const std::string sanDaChon = formSanIndex_ < 0
+        ? std::string() : danhSachSan_[formSanIndex_].maSan;
+    danhSachSan_ = facade.getDanhSachSanBong();
+    danhSachSan_.erase(std::remove_if(danhSachSan_.begin(), danhSachSan_.end(),
+        [](const GUI::App::SanBongInfo& san) { return san.dangBaoTri; }), danhSachSan_.end());
 
-    danhSachGiaiCuaToi_ = facade.getGiaiDauCuaUser(sdt);
+    formSanIndex_ = -1;
+    tenSanChon_.clear();
+    for (const auto& san : danhSachSan_) {
+        if (san.maSan == sanDaChon) formSanIndex_ = static_cast<int>(tenSanChon_.size());
+        tenSanChon_.push_back(san.maSan + " - " + san.tenSan +
+                              " (" + std::to_string(san.loaiSan) + u8" người)");
+    }
+
+    danhSachGiaiCuaToi_ = curUser ? facade.getGiaiDauCuaUser(curUser->get_phone_number())
+                                 : std::vector<GUI::App::GiaiDauInfo>{};
 
     tableRows_.clear();
     for (const auto& g : danhSachGiaiCuaToi_) {
@@ -94,10 +112,10 @@ void TaoGiaiScreen::reloadViewModel() {
         row.oDuLieu = {
             g.maGiai,
             g.tenGiai,
-            g.ngayBatDau + " -> " + g.ngayKetThuc,
+            g.ngayBatDau + " -> " + g.ngayKetThuc + "\n" + g.khungGio,
             u8"Sân " + g.maSan,
             tenTrangThaiGiai(g.trangThai),
-            g.ghiChuTuChoi.empty() ? (g.trangThai == GUI::App::TrangThaiGiaiDau::DaDuyet ? u8"Chủ sân đã phê duyệt" : u8"Đang chờ chủ sân xem xét") : g.ghiChuTuChoi
+            g.ghiChuTuChoi.empty() ? "—" : g.ghiChuTuChoi
         };
         tableRows_.push_back(row);
     }
@@ -119,8 +137,8 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         ImGui::Separator();
         ImGui::Spacing();
 
-        ImGui::Columns(2, "cols_renter_create_tour", false);
-        ImGui::SetColumnWidth(0, 480.0f);
+        const bool haiCot = ImGui::GetContentRegionAvail().x >= 780.0f;
+        if (haiCot) ImGui::Columns(2, "cols_renter_create_tour", false);
 
         // 1. Tên giải đấu
         Widgets::InputTextValidated(
@@ -146,6 +164,8 @@ void TaoGiaiScreen::renderFormTaoGiai() {
                                     !DateTime::isPastDate(startIso);
         const bool endDateValid = !endIso.empty() && !startIso.empty() &&
                                   DateTime::compareDate(endIso, startIso) >= 0;
+        Widgets::TimePicker(u8"Giờ bắt đầu mỗi ngày (*)", "##r_t_start_time", formGioBatDau_);
+        Widgets::TimePicker(u8"Giờ kết thúc mỗi ngày (*)", "##r_t_end_time", formGioKetThuc_);
         if (!startDateValid) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
             ImGui::TextUnformatted(u8"Ngày bắt đầu không được ở trong quá khứ.");
@@ -158,7 +178,7 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         }
         ImGui::Spacing();
 
-        ImGui::NextColumn();
+        if (haiCot) ImGui::NextColumn();
 
         // 3. Số đội và Loại sân
         ImGui::TextUnformatted(u8"Số lượng đội bóng tham dự (*):");
@@ -168,8 +188,8 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         if (formSoDoi_ > 32) formSoDoi_ = 32;
         ImGui::Spacing();
 
-        std::vector<std::string> dsLoaiSan = {u8"Sân 5 người", u8"Sân 7 người", u8"Sân 11 người"};
-        Widgets::Combo(u8"Quy mô loại sân mong muốn (*)", "##r_combo_field_type", formLoaiSanIndex_, dsLoaiSan);
+        Widgets::Combo(u8"Sân thi đấu (*)", "##r_combo_field", formSanIndex_, tenSanChon_,
+                       tenSanChon_.empty() ? u8"Hiện không có sân đang nhận đặt chỗ." : nullptr);
         ImGui::Spacing();
 
         // 4. Ghi chú và điều lệ
@@ -192,40 +212,44 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         ImGui::Separator();
         ImGui::Spacing();
 
-        ImGui::BeginDisabled(!startDateValid || !endDateValid);
-        if (Widgets::NutChinh(u8"Gửi yêu cầu", ImVec2(200.0f, 42.0f))) {
-            daGuiYeuCau_ = true;
-            if (!Widgets::FormValidator::kiemTraTenGiaiDau(formTenGiai_).empty()) {
-                return;
-            }
-
-            User* curUser = GUI::App::Session::getInstance().getUser();
-            std::string sdt = curUser ? curUser->get_phone_number() : "0909876543";
-            std::string ten = curUser ? curUser->get_name() : u8"Người thuê";
-
-            GUI::App::GiaiDauInfo gMoi;
-            gMoi.tenGiai = formTenGiai_;
-            gMoi.sdtKhach = sdt;
-            gMoi.tenKhachDat = ten;
-            gMoi.ngayBatDau = formNgayBatDau_;
-            gMoi.ngayKetThuc = formNgayKetThuc_;
-
-            int loaiSan = (formLoaiSanIndex_ == 0) ? 5 : ((formLoaiSanIndex_ == 1) ? 7 : 11);
-            gMoi.maSan = (loaiSan == 5) ? "S5-01" : ((loaiSan == 7) ? "S7-01" : "S11-01");
-            gMoi.khungGio = "18:00 - 21:00";
-            gMoi.moTa = u8"Số đội: " + std::to_string(formSoDoi_) + u8" đội. " + formGhiChu_;
-
-            auto kq = GUI::App::Facade::getInstance().guiYeuCauTaoGiai(gMoi);
-            if (kq.ok) {
-                formTenGiai_.clear();
-                formTenGiaiDaCham_ = false;
-                daGuiYeuCau_ = false;
-                formGhiChu_.clear();
-                reloadViewModel();
-            } else {
-            }
-        }
+        ImGui::BeginDisabled(!startDateValid || !endDateValid || formSanIndex_ < 0);
+        const bool guiYeuCau = Widgets::NutChinh(u8"Gửi yêu cầu", ImVec2(200.0f, 42.0f));
         ImGui::EndDisabled();
+        if (!guiYeuCau) return;
+
+        daGuiYeuCau_ = true;
+        const auto loiTen = Widgets::FormValidator::kiemTraTenGiaiDau(formTenGiai_);
+        if (!loiTen.empty()) {
+            Widgets::ToastLoi(loiTen);
+            return;
+        }
+        const User* curUser = GUI::App::Session::getInstance().getUser();
+        if (!curUser) {
+            Widgets::ToastLoi(u8"Vui lòng đăng nhập để gửi yêu cầu.");
+            return;
+        }
+
+        GUI::App::GiaiDauInfo gMoi;
+        gMoi.tenGiai = formTenGiai_;
+        gMoi.sdtKhach = curUser->get_phone_number();
+        gMoi.ngayBatDau = formNgayBatDau_;
+        gMoi.ngayKetThuc = formNgayKetThuc_;
+        gMoi.maSan = danhSachSan_[formSanIndex_].maSan;
+        gMoi.khungGio = formGioBatDau_ + " - " + formGioKetThuc_;
+        gMoi.moTa = u8"Số đội: " + std::to_string(formSoDoi_) + u8" đội. " + formGhiChu_;
+
+        const auto kq = GUI::App::Facade::getInstance().guiYeuCauTaoGiai(gMoi);
+        if (!kq.ok) {
+            Widgets::ToastLoi(kq.loi);
+            return;
+        }
+
+        Widgets::ToastThanhCong(u8"Đã gửi yêu cầu tổ chức giải.");
+        formTenGiai_.clear();
+        formTenGiaiDaCham_ = false;
+        daGuiYeuCau_ = false;
+        formGhiChu_.clear();
+        reloadViewModel();
     });
 }
 
@@ -253,7 +277,7 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
                         Widgets::BadgeTrong(tt.c_str());
                     } else if (tt == u8"Đang diễn ra") {
                         Widgets::BadgeNoiBat(tt.c_str());
-                    } else if (tt == u8"Bị từ chối") {
+                    } else if (tt == u8"Bị từ chối" || tt == u8"Đã hủy") {
                         Widgets::BadgeCanhBao(tt.c_str());
                     } else {
                         Widgets::Badge(tt.c_str(), GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::DarkText);
@@ -269,6 +293,8 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
                         ImGui::TextWrapped(u8"%s", row.oDuLieu[5].c_str());
                         ImGui::PopStyleColor();
                     }
+                } else if (col == 1) {
+                    ImGui::TextWrapped("%s", row.oDuLieu[col].c_str());
                 } else {
                     ImGui::TextUnformatted(row.oDuLieu[col].c_str());
                 }

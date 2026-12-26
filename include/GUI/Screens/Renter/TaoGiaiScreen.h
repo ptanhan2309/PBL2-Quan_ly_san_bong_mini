@@ -30,7 +30,11 @@ private:
     std::string formNgayBatDau_;
     std::string formNgayKetThuc_;
     int formSoDoi_ = 8;
-    int formLoaiSanIndex_ = 0; // 0: Sân 5, 1: Sân 7, 2: Sân 11
+    int formSanIndex_ = -1;
+    std::string formGioBatDau_;
+    std::string formGioKetThuc_;
+    std::vector<GUI::App::SanBongInfo> danhSachSan_;
+    std::vector<std::string> tenSanChon_;
     std::string formGhiChu_;
     bool formTenGiaiDaCham_ = false;
     bool daGuiYeuCau_ = false;

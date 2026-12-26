@@ -72,8 +72,18 @@ KetQua Facade::taoGiaiDauThuCong(const GiaiDauInfo& giaiMoi) {
 }
 
 KetQua Facade::suaGiaiDau(const GiaiDauInfo& giaiCapNhat) {
-    if (!getGiaiDau(giaiCapNhat.maGiai) || !getSanBong(giaiCapNhat.maSan)) return {false, "Tournament or field not owned by current owner"};
-    Tournament t = toTournament(giaiCapNhat, static_cast<TournamentStatus>(static_cast<int>(giaiCapNhat.trangThai)));
+    const auto* existing = getGiaiDau(giaiCapNhat.maGiai);
+    if (!existing || !getSanBong(giaiCapNhat.maSan)) {
+        return {false, u8"Chỉ chủ sân có quyền sửa giải và chuyển sang sân thuộc cơ sở của mình."};
+    }
+    if (existing->trangThai == TrangThaiGiaiDau::TuChoi ||
+        existing->trangThai == TrangThaiGiaiDau::DaHuy ||
+        existing->trangThai == TrangThaiGiaiDau::DaKetThuc) {
+        return {false, u8"Giải đã đóng, không thể sửa."};
+    }
+    Tournament t = toTournament(giaiCapNhat, static_cast<TournamentStatus>(existing->trangThai));
+    t.setRequesterUserId(existing->sdtKhach);
+    t.setRequesterName(existing->tenKhachDat);
     std::string error;
     if (!tournament_service_.suaGiaiDau(t, error)) return {false, error};
     refreshCache();

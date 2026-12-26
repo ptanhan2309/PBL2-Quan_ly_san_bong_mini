@@ -1,6 +1,7 @@
 ﻿#include "Repository/CustomerRepository.h"
 #include "Repository/VenueRepository.h"
 #include "Booking/Booking.h"
+#include "Core/DateTime.h"
 
 #include <charconv>
 #include <sstream>
@@ -306,7 +307,8 @@ bool CustomerRepository::saveReview(const Review& review, std::string& error) {
         FileManager::join(review.getFieldId()) + "|" +
         std::to_string(review.getRating()) + "|" +
         FileManager::join(review.getCreatedAt()) + "|" +
-        FileManager::join(review.getComment());
+        FileManager::join(review.getComment()) + "|" +
+        FileManager::join(review.getBookingId());
 
     const bool found = lines.replaceFirstIf(
         [&review](const std::string& line) {
@@ -340,6 +342,7 @@ bool CustomerRepository::loadAllReviews(LinkedList<Review>& out, std::string& er
         const std::string* starStr = layTruong(parts, 4);
         const std::string* date = layTruong(parts, 5);
         const std::string* content = layTruong(parts, 6);
+        const std::string* bookingId = layTruong(parts, 7);
 
         int stars = 5;
         if (starStr) {
@@ -348,7 +351,7 @@ bool CustomerRepository::loadAllReviews(LinkedList<Review>& out, std::string& er
         Review r(id ? *id : "",
                  custPhone ? *custPhone : "",
                  fieldId ? *fieldId : "",
-                 "",
+                 bookingId ? *bookingId : "",
                  stars,
                  date ? *date : "",
                  content ? *content : "",
@@ -360,18 +363,46 @@ bool CustomerRepository::loadAllReviews(LinkedList<Review>& out, std::string& er
 
 bool CustomerRepository::hasCompletedBooking(const std::string& customerId,
                                              const std::string& fieldId) const {
-    Customer customer; std::string error;
-    if (!findCustomerByUserId(customerId, customer, error)) return false;
+    Customer customer;
+    std::string error, bookingId;
+    return findCustomerByUserId(customerId, customer, error) &&
+           resolveCompletedBooking(customer, fieldId, "", bookingId, error);
+}
+
+bool CustomerRepository::resolveCompletedBooking(const Customer& customer,
+                                                 const std::string& fieldId,
+                                                 const std::string& requestedId,
+                                                 std::string& bookingId,
+                                                 std::string& error) const {
+    bookingId.clear();
     VenueRepository venue(file_manager_);
     LinkedList<VenueBookingRecord> bookings;
     if (!venue.loadBookings(bookings, error)) return false;
+
+    // LÝ DO CHỌN: Giao diện chọn sân, nên khi chưa có mã đơn thì gắn với ca hoàn tất gần nhất.
+    const VenueBookingRecord* latest = nullptr;
+    std::string latestDate;
     for (auto* n = bookings.get_head(); n; n = n->next) {
         const auto& b = n->data;
-        if (b.fieldId == fieldId && (b.customerId == customer.getUserId() ||
-            (b.customerId.empty() && b.customerPhone == customer.get_phone_number())) &&
-            Booking::textToStatus(b.status) == BookingStatus::COMPLETED) return true;
+        if (b.bookingId.empty() || b.fieldId != fieldId ||
+            (!requestedId.empty() && b.bookingId != requestedId) ||
+            Booking::textToStatus(b.status) != BookingStatus::COMPLETED ||
+            (b.customerId != customer.getUserId() &&
+             !(b.customerId.empty() && b.customerPhone == customer.get_phone_number()))) continue;
+
+        const std::string date = DateTime::toIsoDate(b.date);
+        if (date.empty() || !DateTime::isValidTime(b.endTime)) continue;
+        if (!latest || date > latestDate || (date == latestDate && b.endTime > latest->endTime)) {
+            latest = &b;
+            latestDate = date;
+        }
     }
-    return false;
+    if (!latest) {
+        error = u8"Đánh giá phải gắn với ca đã hoàn tất của bạn tại sân này.";
+        return false;
+    }
+    bookingId = latest->bookingId;
+    return true;
 }
 
 bool CustomerRepository::isBookingRecorded(const std::string& bookingId) const {

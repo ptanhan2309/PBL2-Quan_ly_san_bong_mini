@@ -35,7 +35,7 @@ make gui
 make test
 ```
 
-`make test` chạy các nhóm cấu trúc dữ liệu cơ bản, booking, hồ sơ và chỉ mục khách, gợi ý, domain, Facade, lưu trữ, ảnh sân, giải đấu, và các nhóm kiểm tra validation cùng cách truyền phụ thuộc. Có thể chạy riêng ba nhóm kiểm tra AVL và lịch bằng lệnh dưới đây.
+`make test` chạy các nhóm cấu trúc dữ liệu cơ bản, AVL, kiểm tra chỉ mục và quy tắc lịch, booking, hồ sơ và chỉ mục khách, gợi ý, domain, Facade, lưu trữ, ảnh sân, giải đấu, và các nhóm kiểm tra validation cùng cách truyền phụ thuộc. Có thể chạy riêng ba nhóm kiểm tra AVL và lịch bằng lệnh dưới đây.
 
 ```sh
 make test-avl-tree test-schedule-index test-schedule-regression
@@ -114,12 +114,12 @@ Mỗi dòng thường là một bản ghi. Các trường cách nhau bằng dấ
 | `prices.txt` | Mã chủ sân, kích cỡ, thời lượng phút, giờ bắt đầu, giá VND. |
 | `bookings.txt` | Mã đơn, mã sân, mã chủ sân, mã khách, tên khách, số điện thoại, ngày, giờ bắt đầu, giờ kết thúc, thời lượng phút, giá VND, trạng thái. |
 | `tournaments.txt` | Mã giải, tên giải, tên người yêu cầu, mã người yêu cầu, ngày bắt đầu, ngày kết thúc, mã sân, khung giờ, ghi chú, lý do từ chối, mã trạng thái. |
-| `reviews.txt` | Mã đánh giá, tên khách, mã khách, mã sân, số sao, ngày tạo, nội dung. |
+| `reviews.txt` | Mã đánh giá, tên khách, mã khách, mã sân, số sao, ngày tạo, nội dung, mã đơn đã hoàn tất (có thể trống ở bản ghi cũ). |
 | `recorded_bookings.txt` | Mã đơn, mã người dùng, loại sự kiện thống kê. |
 | `field_images.txt` | Mã sân, đường dẫn ảnh. |
 | `venue_seeded.txt` | Mốc khởi tạo dữ liệu sân mẫu. |
 
-Hai tệp mẫu `teams.txt` và `matches.txt` được giữ cùng dữ liệu gốc. Luồng yêu cầu và duyệt giải hiện đọc và ghi `tournaments.txt`.
+Hai tệp mẫu `teams.txt` và `matches.txt` được giữ cùng dữ liệu gốc. Luồng yêu cầu và duyệt giải đọc và ghi `tournaments.txt`. Mỗi giải hiện có một sân và một khung giờ lặp lại từ ngày bắt đầu đến ngày kết thúc. Yêu cầu chờ duyệt chưa giữ sân. Khi duyệt hoặc thêm giải thủ công, ứng dụng kiểm tra giờ mở cửa, trạng thái sân và xung đột suốt thời gian diễn ra. Lịch đặt sân dùng cùng dữ liệu và được cập nhật khi duyệt, đổi lịch hoặc hủy giải.
 
 `FileManager` phân biệt trường hợp thiếu file, đọc thành công và lỗi I/O ở API trạng thái. Các luồng ghi dùng tệp tạm cùng thư mục rồi thay thế tệp đích. Một số thao tác tạo thêm bản `.replace`. Chuyển đổi dữ liệu sân và booking cũ có thể tạo `.bak`. Hai loại bản sao này được Git bỏ qua.
 

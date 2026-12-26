@@ -38,6 +38,9 @@ public:
     virtual bool loadAllReviews(LinkedList<Review>& out, std::string& error) const;
     virtual bool hasCompletedBooking(const std::string& customerId,
                                      const std::string& fieldId) const;
+    bool resolveCompletedBooking(const Customer& customer, const std::string& fieldId,
+                                 const std::string& requestedId, std::string& bookingId,
+                                 std::string& error) const;
 
     virtual bool isBookingRecorded(const std::string& bookingId) const;
     virtual bool recordBookingId(const std::string& bookingId, const std::string& customerId,

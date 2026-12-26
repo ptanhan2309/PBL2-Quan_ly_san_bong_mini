@@ -113,10 +113,7 @@ std::vector<GiaiDauInfo> Facade::getGiaiDauCuaUser(const std::string& sdt) const
 KetQua Facade::guiYeuCauTaoGiai(const GiaiDauInfo& giaiMoi) {
     User* actor = Session::getInstance().getUser();
     if (!actor || !actor->canUseRenterServices() || actor->get_phone_number() != giaiMoi.sdtKhach)
-        return {false, "Tournament request requires the current customer"};
-    bool available = false;
-    for (const auto& field : danhSachSan_) if (field.maSan == giaiMoi.maSan && !field.dangBaoTri) available = true;
-    if (!available) return {false, "Field is not available"};
+        return {false, u8"Chỉ tài khoản người thuê đang đăng nhập mới được gửi yêu cầu."};
     Tournament t = toTournament(giaiMoi, TournamentStatus::REQUESTED);
     t.setRequesterUserId(actor->get_user_id());
     t.setRequesterName(actor->get_name());

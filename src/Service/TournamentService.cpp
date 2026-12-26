@@ -4,25 +4,11 @@
 #include <string>
 
 #include "Core/DateTime.h"
-#include "Repository/BookingRepository.h"
+#include "Repository/VenueRepository.h"
 #include "Repository/TournamentRepository.h"
 #include "Service/AvailabilityService.h"
 
 namespace {
-
-bool tachKhung(const std::string& text, std::string& start, std::string& end) {
-    const std::size_t sep = text.find(" - ");
-    if (sep == std::string::npos) return false;
-    start = text.substr(0, sep);
-    end = text.substr(sep + 3);
-    return true;
-}
-
-bool thoiGianTrungNhau(const std::string& s1, const std::string& e1,
-                       const std::string& s2, const std::string& e2) {
-    if (s1.empty() || e1.empty() || s2.empty() || e2.empty()) return true;
-    return (s1 < e2 && e1 > s2);
-}
 
 // LÝ DO CHỌN: Sinh mã theo max sequence để không bao giờ bị trùng lặp ID khi có bản ghi bị xóa.
 int timMaxSeq(const LinkedList<std::string>& ids, const std::string& prefix) {
@@ -42,20 +28,34 @@ int timMaxSeq(const LinkedList<std::string>& ids, const std::string& prefix) {
 }  // namespace
 
 TournamentService::TournamentService(TournamentRepository& tournamentRepository,
-                                     BookingRepository& bookingRepository)
+                                     const VenueRepository& venueRepository)
     : tournament_repository_(tournamentRepository),
-      booking_repository_(bookingRepository) {}
+      venue_repository_(venueRepository) {}
 
 bool TournamentService::requestTournament(const Tournament& tournament,
                                           std::string& error) {
-    return tournament_repository_.save(tournament, error);
+    if (!tournament.isPending()) {
+        error = u8"Yêu cầu mới phải ở trạng thái chờ duyệt.";
+        return false;
+    }
+    return validateSchedule(tournament, error) && tournament_repository_.save(tournament, error);
 }
 
 bool TournamentService::confirmTournament(Tournament& tournament,
                                           const std::string& bookingId,
                                           std::string& error) {
-    tournament.confirm(bookingId);
-    return tournament_repository_.update(tournament, error);
+    Tournament current;
+    if (!tournament_repository_.findById(tournament.getTournamentId(), current, error)) return false;
+    if (!current.isPending()) {
+        error = u8"Chỉ có thể duyệt yêu cầu đang chờ duyệt.";
+        return false;
+    }
+    if (!validateSchedule(current, error) ||
+        !checkOverlap(current, current.getTournamentId(), error)) return false;
+    current.confirm(bookingId);
+    if (!tournament_repository_.update(current, error)) return false;
+    tournament = current;
+    return true;
 }
 
 Queue<TournamentMatch> TournamentService::buildMatchScheduleQueue(
@@ -104,6 +104,57 @@ bool TournamentService::getTournamentById(const std::string& tournamentId,
     return tournament_repository_.findById(tournamentId, out, error);
 }
 
+bool TournamentService::validateSchedule(const Tournament& tournament,
+                                         std::string& error) const {
+    if (tournament.getName().find_first_not_of(" \t\r\n") == std::string::npos) {
+        error = u8"Tên giải đấu không được để trống.";
+        return false;
+    }
+
+    const std::string first = DateTime::toIsoDate(tournament.getStartDate());
+    const std::string last = DateTime::toIsoDate(tournament.getEndDate());
+    int start = 0, end = 0;
+    if (first.empty() || last.empty() || last < first) {
+        error = u8"Ngày giải đấu không hợp lệ. Ngày kết thúc phải từ ngày bắt đầu trở đi.";
+        return false;
+    }
+    if (!AvailabilityService::parseInterval(tournament.getTimeSlot(), start, end)) {
+        error = u8"Khung giờ thi đấu không hợp lệ.";
+        return false;
+    }
+    if (DateTime::isPastSlot(first, DateTime::formatMinutes(start))) {
+        error = u8"Giờ bắt đầu giải đấu đã qua.";
+        return false;
+    }
+
+    LinkedList<VenueFieldRecord> fields;
+    LinkedList<VenueFacilityRecord> facilities;
+    if (!venue_repository_.loadFields(fields, error) ||
+        !venue_repository_.loadFacilities(facilities, error)) return false;
+    const auto* field = fields.findIf([&tournament](const VenueFieldRecord& field) {
+        return field.fieldId == tournament.getRequestedFieldId();
+    });
+    if (!field || field->status != 0) {
+        error = u8"Sân " + tournament.getRequestedFieldId() + u8" không nhận đặt chỗ hoặc đang bảo trì.";
+        return false;
+    }
+    const auto* facility = facilities.findIf([field](const VenueFacilityRecord& facility) {
+        return facility.ownerId == field->ownerId;
+    });
+    if (!facility) {
+        error = u8"Không tìm thấy cơ sở của sân " + field->fieldId + ".";
+        return false;
+    }
+    const int opening = AvailabilityService::minutes(facility->openTime);
+    const int closing = AvailabilityService::minutes(facility->closeTime);
+    if (opening < 0 || closing <= opening || start < opening || end > closing) {
+        error = u8"Khung giờ giải đấu nằm ngoài giờ hoạt động của sân " + field->fieldId +
+                " (" + facility->openTime + " - " + facility->closeTime + ").";
+        return false;
+    }
+    return true;
+}
+
 bool TournamentService::checkOverlap(const Tournament& tournament,
                                     const std::string& excludeId,
                                     std::string& error) const {
@@ -119,11 +170,10 @@ bool TournamentService::checkOverlap(const Tournament& tournament,
         return false;
     }
 
-    std::string tStartSlot, tEndSlot;
-    int start, end;
-    if (!AvailabilityService::parseInterval(tournament.getTimeSlot(), start, end) ||
-        !tachKhung(tournament.getTimeSlot(), tStartSlot, tEndSlot)) {
-        error = "Invalid tournament time interval"; return false;
+    int start = 0, end = 0;
+    if (!AvailabilityService::parseInterval(tournament.getTimeSlot(), start, end)) {
+        error = u8"Khung giờ thi đấu không hợp lệ.";
+        return false;
     }
 
     // 1. Kiểm tra trùng lịch với giải đấu khác
@@ -143,9 +193,12 @@ bool TournamentService::checkOverlap(const Tournament& tournament,
             bool dateOverlap = (DateTime::compareDate(startDateIso, exEndIso) <= 0 &&
                                 DateTime::compareDate(endDateIso, exStartIso) >= 0);
             if (dateOverlap) {
-                std::string exStartSlot, exEndSlot;
-                tachKhung(existing.getTimeSlot(), exStartSlot, exEndSlot);
-                if (thoiGianTrungNhau(tStartSlot, tEndSlot, exStartSlot, exEndSlot)) {
+                int existingStart = 0, existingEnd = 0;
+                if (!AvailabilityService::parseInterval(existing.getTimeSlot(), existingStart, existingEnd)) {
+                    error = u8"Khung giờ của giải " + existing.getTournamentId() + u8" không hợp lệ.";
+                    return false;
+                }
+                if (AvailabilityService::overlap(start, end, existingStart, existingEnd)) {
                     error = u8"Lỗi nghiệp vụ: Trùng lịch sân với giải đấu " +
                             existing.getName() + " (" + existing.getStartDate() +
                             " - " + existing.getEndDate() + ")!";
@@ -157,18 +210,26 @@ bool TournamentService::checkOverlap(const Tournament& tournament,
 
     // 2. Kiểm tra trùng lịch với đơn đặt sân còn hiệu lực
     LinkedList<VenueBookingRecord> bookings;
-    std::string bookError;
-    if (!booking_repository_.loadAll(bookings, bookError)) { error = bookError; return false; }
+    if (!venue_repository_.loadBookings(bookings, error)) return false;
     {
         for (auto* node = bookings.get_head(); node != nullptr; node = node->next) {
             const VenueBookingRecord& b = node->data;
             if (b.fieldId != tournament.getRequestedFieldId()) continue;
-            if (b.status == "CANCELLED" || b.status == u8"Đã hủy") continue;
+            if (Booking::textToStatus(b.status) == BookingStatus::CANCELLED) continue;
 
             const std::string bDateIso = DateTime::toIsoDate(b.date);
-            if (DateTime::compareDate(bDateIso, startDateIso) >= 0 &&
-                DateTime::compareDate(bDateIso, endDateIso) <= 0) {
-                if (thoiGianTrungNhau(tStartSlot, tEndSlot, b.startTime, b.endTime)) {
+            if (bDateIso.empty()) {
+                error = u8"Ngày của đơn " + b.bookingId + u8" không hợp lệ.";
+                return false;
+            }
+            if (bDateIso >= startDateIso && bDateIso <= endDateIso) {
+                const int bookingStart = AvailabilityService::minutes(b.startTime);
+                const int bookingEnd = AvailabilityService::minutes(b.endTime);
+                if (bookingStart < 0 || bookingEnd <= bookingStart) {
+                    error = u8"Khung giờ của đơn " + b.bookingId + u8" không hợp lệ.";
+                    return false;
+                }
+                if (AvailabilityService::overlap(start, end, bookingStart, bookingEnd)) {
                     error = u8"Lỗi nghiệp vụ: Trùng lịch sân " + tournament.getRequestedFieldId() +
                             u8" với đơn đặt sân " + b.bookingId + u8" (" + b.date + " " +
                             b.startTime + "-" + b.endTime + ")!";
@@ -183,17 +244,8 @@ bool TournamentService::checkOverlap(const Tournament& tournament,
 
 bool TournamentService::duyetGiaiDau(const std::string& tournamentId,
                                     std::string& error) {
-    Tournament target;
-    if (!tournament_repository_.findById(tournamentId, target, error)) {
-        return false;
-    }
-    if (!target.isPending()) { error = "Only pending tournaments may be approved"; return false; }
-    if (DateTime::isPastDate(target.getStartDate())) { error = "Tournament start date has passed"; return false; }
-    if (!checkOverlap(target, tournamentId, error)) {
-        return false;
-    }
-    target.confirm();
-    return tournament_repository_.update(target, error);
+    Tournament target(tournamentId);
+    return confirmTournament(target, "", error);
 }
 
 bool TournamentService::tuChoiGiaiDau(const std::string& tournamentId,
@@ -211,13 +263,8 @@ bool TournamentService::tuChoiGiaiDau(const std::string& tournamentId,
 bool TournamentService::taoGiaiDauThuCong(const Tournament& tournament,
                                          std::string& outId,
                                          std::string& error) {
-    if (tournament.getName().empty()) {
-        error = u8"Tên giải đấu không được để trống!";
-        return false;
-    }
-    if (!checkOverlap(tournament, "", error)) {
-        return false;
-    }
+    outId.clear();
+    if (!validateSchedule(tournament, error) || !checkOverlap(tournament, "", error)) return false;
 
     Tournament g = tournament;
     if (g.getTournamentId().empty()) {
@@ -231,8 +278,9 @@ bool TournamentService::taoGiaiDauThuCong(const Tournament& tournament,
         g.setTournamentId(buf);
     }
     g = Tournament(g.getTournamentId(), g.getRequesterUserId(), g.getName(), g.getRequestedFieldId(), g.getStartDate(), g.getEndDate(), g.getNote(), TournamentStatus::CONFIRMED, g.getConfirmedBookingId(), g.getRequesterName(), g.getTimeSlot(), g.getRejectReason());
+    if (!tournament_repository_.save(g, error)) return false;
     outId = g.getTournamentId();
-    return tournament_repository_.save(g, error);
+    return true;
 }
 
 bool TournamentService::suaGiaiDau(const Tournament& tournament,
@@ -244,9 +292,17 @@ bool TournamentService::suaGiaiDau(const Tournament& tournament,
     if (target.isFinished() || target.isRejected() || target.getStatus() != tournament.getStatus()) {
         error = "Invalid tournament modification"; return false;
     }
-    if (!checkOverlap(tournament, tournament.getTournamentId(), error)) {
+    const bool scheduleChanged = target.getRequestedFieldId() != tournament.getRequestedFieldId() ||
+        DateTime::toIsoDate(target.getStartDate()) != DateTime::toIsoDate(tournament.getStartDate()) ||
+        DateTime::toIsoDate(target.getEndDate()) != DateTime::toIsoDate(tournament.getEndDate()) ||
+        target.getTimeSlot() != tournament.getTimeSlot();
+    if (tournament.getName().find_first_not_of(" \t\r\n") == std::string::npos) {
+        error = u8"Tên giải đấu không được để trống.";
         return false;
     }
+    if (scheduleChanged && !validateSchedule(tournament, error)) return false;
+    if (scheduleChanged && target.isApproved() &&
+        !checkOverlap(tournament, tournament.getTournamentId(), error)) return false;
     return tournament_repository_.update(tournament, error);
 }
 
@@ -262,16 +318,8 @@ bool TournamentService::huyGiaiDau(const std::string& tournamentId,
 bool TournamentService::guiYeuCauTaoGiai(const Tournament& tournament,
                                         std::string& outId,
                                         std::string& error) {
-    const std::string start = DateTime::toIsoDate(tournament.getStartDate());
-    const std::string end = DateTime::toIsoDate(tournament.getEndDate());
-    if (!DateTime::isValidDate(start) || DateTime::isPastDate(start)) {
-        error = u8"Ngày bắt đầu giải không hợp lệ hoặc đã qua.";
-        return false;
-    }
-    if (!DateTime::isValidDate(end) || DateTime::compareDate(end, start) < 0) {
-        error = u8"Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.";
-        return false;
-    }
+    outId.clear();
+    if (!validateSchedule(tournament, error)) return false;
 
     Tournament g = tournament;
     if (g.getTournamentId().empty()) {
@@ -285,7 +333,8 @@ bool TournamentService::guiYeuCauTaoGiai(const Tournament& tournament,
         g.setTournamentId(buf);
     }
     g = Tournament(g.getTournamentId(), g.getRequesterUserId(), g.getName(), g.getRequestedFieldId(), g.getStartDate(), g.getEndDate(), g.getNote(), TournamentStatus::REQUESTED, g.getConfirmedBookingId(), g.getRequesterName(), g.getTimeSlot(), g.getRejectReason());
+    if (!tournament_repository_.save(g, error)) return false;
     outId = g.getTournamentId();
-    return tournament_repository_.save(g, error);
+    return true;
 }
 

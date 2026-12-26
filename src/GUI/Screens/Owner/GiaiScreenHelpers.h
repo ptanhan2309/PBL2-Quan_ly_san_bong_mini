@@ -44,6 +44,7 @@ inline const char* tenTrangThai(GUI::App::TrangThaiGiaiDau tt) {
         case GUI::App::TrangThaiGiaiDau::DangDienRa: return u8"Đang diễn ra";
         case GUI::App::TrangThaiGiaiDau::DaKetThuc:  return u8"Đã kết thúc";
         case GUI::App::TrangThaiGiaiDau::TuChoi:     return u8"Bị từ chối";
+        case GUI::App::TrangThaiGiaiDau::DaHuy:      return u8"Đã hủy";
     }
     return u8"Không xác định";
 }

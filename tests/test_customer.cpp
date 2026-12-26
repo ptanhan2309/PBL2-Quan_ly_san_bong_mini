@@ -4,6 +4,7 @@
 #include "Account/Customer.h"
 #include "Customer/Review.h"
 #include "Repository/CustomerRepository.h"
+#include "Repository/VenueRepository.h"
 #include "Service/CustomerService.h"
 #include "Storage/FileManager.h"
 
@@ -41,6 +42,31 @@ int main() {
                         "2026-11-06", "");
     assert(!customerService.addReview(emptyComment, error));
     assert(!error.empty());
+
+    VenueRepository venue(fileManager);
+    LinkedList<VenueBookingRecord> bookings;
+    assert(venue.loadBookings(bookings, error));
+    const auto originalBookingRecords = bookings;
+    bookings.push_back({"BK-TEST-REVIEW", "S5-04", "US09", "US02", "Khách kiểm thử",
+                        "0909876543", "2020-01-01", "08:00", "09:00", 60, 100000, "COMPLETED"});
+    assert(venue.saveBookings(bookings, error));
+    LinkedList<std::string> originalReviews;
+    assert(fileManager.readAllLines("data/reviews.txt", originalReviews, error));
+    Review wrongBooking("", "US02", "S5-04", "BK-000006", 5, "", "Không thuộc đơn này");
+    assert(!customerService.addReview(wrongBooking, error));
+    Review earnedReview("", "US02", "S5-04", "", 5, "", "Sân sạch");
+    assert(customerService.addReview(earnedReview, error));
+    LinkedList<Review> reviews;
+    assert(customerRepository.loadAllReviews(reviews, error));
+    const auto* saved = reviews.findIf([](const Review& review) {
+        return review.getFieldId() == "S5-04" && review.getCustomerId() == "US02";
+    });
+    assert(saved && saved->getBookingId() == "BK-TEST-REVIEW");
+    Review edit(saved->getReviewId(), "US02", "S5-04", "", 4, "", "Cập nhật đánh giá");
+    assert(customerService.addOrUpdateReview(edit, error));
+    assert(!customerService.addReview(earnedReview, error));
+    assert(fileManager.writeAllLines("data/reviews.txt", originalReviews, error));
+    assert(venue.saveBookings(originalBookingRecords, error));
 
     std::cout << "CUSTOMER PROFILE, STATISTICS AND REVIEW TESTS PASSED!\n";
     return 0;

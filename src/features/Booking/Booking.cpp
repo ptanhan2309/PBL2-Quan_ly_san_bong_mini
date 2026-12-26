@@ -94,7 +94,7 @@ std::string Booking::statusToText(BookingStatus status) {
 
 BookingStatus Booking::textToStatus(const std::string& status) {
     if (status == "CONFIRMED" || status == u8"Đã xác nhận") return BookingStatus::CONFIRMED;
-    if (status == "COMPLETED" || status == u8"Đã hoàn tất" || status == u8"Đã hoàn thành" || status == u8"Đã thanh toán") return BookingStatus::COMPLETED;
+    if (status == "COMPLETED" || status == "PAID" || status == u8"Đã hoàn tất" || status == u8"Đã hoàn thành" || status == u8"Đã thanh toán") return BookingStatus::COMPLETED;
     if (status == "CANCELLED" || status == u8"Đã hủy") return BookingStatus::CANCELLED;
     return BookingStatus::PENDING;
 }

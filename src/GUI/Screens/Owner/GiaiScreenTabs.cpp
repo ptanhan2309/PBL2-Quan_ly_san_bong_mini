@@ -131,11 +131,16 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
         ImGui::Spacing();
 
         // Nút Lưu tạo giải đấu
-        ImGui::BeginDisabled(!startDateValid || !endDateValid);
-        if (Widgets::NutChinh(u8"+ Xác nhận tạo giải đấu", ImVec2(-1.0f, 40.0f))) {
+        ImGui::BeginDisabled(!startDateValid || !endDateValid || danhSachSan_.empty() || danhSachKhungGio_.empty());
+        const bool taoGiai = Widgets::NutChinh(u8"+ Xác nhận tạo giải đấu", ImVec2(-1.0f, 40.0f));
+        ImGui::EndDisabled();
+        ImGui::Columns(1);
+        if (taoGiai) {
             daGuiYeuCau_ = true;
             // Kiểm tra tính hợp lệ của Form
-            if (!Widgets::FormValidator::kiemTraTenGiaiDau(formTenGiai_).empty()) {
+            const auto loiTen = Widgets::FormValidator::kiemTraTenGiaiDau(formTenGiai_);
+            if (!loiTen.empty()) {
+                Widgets::ToastLoi(loiTen);
                 return;
             }
 
@@ -147,6 +152,7 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
             } else {
                 std::string loiSDT = Widgets::FormValidator::kiemTraSDT(formSDTKhachMoi_);
                 if (formTenKhachMoi_.empty() || !loiSDT.empty()) {
+                    Widgets::ToastLoi(formTenKhachMoi_.empty() ? u8"Vui lòng nhập tên khách hàng." : loiSDT);
                     return;
                 }
                 gMoi.tenKhachDat = formTenKhachMoi_;
@@ -172,12 +178,9 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
                 formMoTa_.clear();
                 reloadViewModel();
             } else {
-                // Hiển thị Toast đỏ nội dung lỗi do nghiệp vụ trả về
+                Widgets::ToastLoi(kq.loi);
             }
         }
-        ImGui::EndDisabled();
-
-        ImGui::Columns(1);
     });
 }
 

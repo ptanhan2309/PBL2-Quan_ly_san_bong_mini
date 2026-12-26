@@ -27,7 +27,7 @@ Facade::Facade()
       venue_service_(venue_repository_), customer_service_(customer_repository_),
       booking_service_(booking_repository_, customer_service_, venue_service_),
       report_service_(report_repository_),
-      tournament_service_(tournament_repository_, booking_repository_),
+      tournament_service_(tournament_repository_, venue_repository_),
       field_service_(field_repository_, venue_service_) {
     loadData();
 }

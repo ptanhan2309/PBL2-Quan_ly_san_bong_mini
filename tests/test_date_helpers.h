@@ -1,7 +1,8 @@
 #pragma once
 
-#include <cstdio>
 #include <ctime>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -25,16 +26,9 @@ inline std::string addDays(const std::string& isoDate, int days) {
         throw std::runtime_error("Không thể tính ngày tương đối cho kiểm thử.");
     }
 
-    char result[11];
-    std::snprintf(
-        result,
-        sizeof(result),
-        "%04d-%02d-%02d",
-        date.tm_year + 1900,
-        date.tm_mon + 1,
-        date.tm_mday
-    );
-    return result;
+    std::ostringstream result;
+    result << std::put_time(&date, "%Y-%m-%d");
+    return result.str();
 }
 
 inline std::string toDayMonthYear(const std::string& isoDate) {

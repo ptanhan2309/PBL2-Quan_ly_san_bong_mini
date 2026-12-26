@@ -28,14 +28,12 @@ bool CustomerService::addOrUpdateReview(const Review& review, std::string& error
     }
     Customer actor;
     if (!customer_repository_.findCustomerByUserId(review.getCustomerId(), actor, error)) return false;
-    if (!customer_repository_.hasCompletedBooking(actor.getUserId(), review.getFieldId())) {
-        error = u8"Chỉ có thể đánh giá sân sau khi đã hoàn tất ca thuê tại sân này."; return false;
-    }
     LinkedList<Review> existing;
     if (!customer_repository_.loadAllReviews(existing, error)) return false;
     IdGenerator generator("RV", 2);
     bool editing = !review.getReviewId().empty(), found = false;
     std::string date = DateTime::today();
+    std::string requestedBookingId = review.getBookingId();
     for (auto* n = existing.get_head(); n; n = n->next) {
         const auto& old = n->data;
         generator.observe(old.getReviewId());
@@ -43,14 +41,25 @@ bool CustomerService::addOrUpdateReview(const Review& review, std::string& error
                                old.getCustomerId() == actor.get_phone_number();
         if (editing && old.getReviewId() == review.getReviewId()) {
             if (!sameOwner || old.getFieldId() != review.getFieldId()) { error = "Review ownership mismatch"; return false; }
-            found = true; date = old.getCreatedAt();
+            if (!old.getBookingId().empty()) {
+                if (!requestedBookingId.empty() && requestedBookingId != old.getBookingId()) {
+                    error = u8"Không thể đổi đơn đặt đã gắn với đánh giá.";
+                    return false;
+                }
+                requestedBookingId = old.getBookingId();
+            }
+            found = true;
+            date = old.getCreatedAt();
         } else if (!editing && sameOwner && old.getFieldId() == review.getFieldId()) {
             error = "Review already exists for this field"; return false;
         }
     }
     if (editing && !found) { error = "Review not found"; return false; }
+    std::string bookingId;
+    if (!customer_repository_.resolveCompletedBooking(actor, review.getFieldId(), requestedBookingId,
+                                                      bookingId, error)) return false;
     Review toSave(editing ? review.getReviewId() : generator.next(), actor.getUserId(),
-        review.getFieldId(), "", review.getRating(), date, review.getComment(), actor.get_name());
+        review.getFieldId(), bookingId, review.getRating(), date, review.getComment(), actor.get_name());
     return customer_repository_.saveReview(toSave, error);
 }
 
