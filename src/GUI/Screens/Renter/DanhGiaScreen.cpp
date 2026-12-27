@@ -47,7 +47,7 @@ void DanhGiaScreen::reloadViewModel() {
     std::string loi;
     if (facade.getDanhSachCoSo(coSo, loi)) {
         for (auto* n = coSo.get_head(); n != nullptr; n = n->next) {
-            tenCoSoTheoChuSan_[n->data.ownerId] = n->data.name;
+            tenCoSoTheoChuSan_[n->data.facilityKey()] = n->data.name;
         }
     }
 }
@@ -99,7 +99,7 @@ void DanhGiaScreen::renderFormDanhGia() {
         std::vector<std::string> dsTenSan;
         for (const auto& s : danhSachSan_) {
             // Hiển thị "Sân 5 người - Tên cơ sở" thay vì mã nội bộ; mã chỉ dùng để định danh.
-            const auto it = tenCoSoTheoChuSan_.find(s.ownerUserId);
+            const auto it = tenCoSoTheoChuSan_.find(s.facilityId);
             std::string nhan = s.tenSan;
             if (it != tenCoSoTheoChuSan_.end() && !it->second.empty()) {
                 nhan += " - " + it->second;
@@ -146,11 +146,11 @@ void DanhGiaScreen::renderFormDanhGia() {
         // Giải thích lý do nút Gửi đang bị mờ để người dùng biết cần làm gì.
         if (!duDieuKienDanhGia) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
-            ImGui::TextUnformatted(u8"Chỉ có thể đánh giá sân đã hoàn tất thi đấu.");
+            ImGui::TextWrapped(u8"Chỉ có thể đánh giá sân đã hoàn tất thi đấu.");
             ImGui::PopStyleColor();
         } else if (formNoiDung_.empty()) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
-            ImGui::TextUnformatted(u8"Hãy viết nhận xét để có thể gửi đánh giá.");
+            ImGui::TextWrapped(u8"Hãy viết nhận xét để có thể gửi đánh giá.");
             ImGui::PopStyleColor();
         }
 
@@ -206,7 +206,7 @@ void DanhGiaScreen::renderFormDanhGia() {
             }
             ImGui::EndDisabled();
 
-            ImGui::SameLine(0.0f, 12.0f);
+            Widgets::CungHangNeuVua(120, 12);
 
             if (Widgets::NutPhu(u8"Hủy bỏ sửa", ImVec2(120.0f, 36.0f))) {
                 formDanhGiaIdDangSua_.clear();
@@ -230,13 +230,13 @@ void DanhGiaScreen::renderDanhSachDanhGiaCuaToi() {
             ImGui::BeginGroup();
 
             Widgets::BadgeTrong((u8"Sân " + dg.maSan).c_str());
-            ImGui::SameLine(0.0f, 8.0f);
+            Widgets::CungHangNeuVua(ImGui::CalcTextSize((std::string(u8"Ngày gửi: ") + dg.ngayGui).c_str()).x, 8);
 
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
             ImGui::Text(u8"Ngày gửi: %s", dg.ngayGui.c_str());
             ImGui::PopStyleColor();
 
-            ImGui::SameLine(0.0f, 16.0f);
+            Widgets::CungHangNeuVua(96, 16);
 
             // Nút Chỉnh sửa đánh giá cũ của mình
             std::string btnEditId = u8"Chỉnh sửa##dg_" + dg.id;
@@ -256,10 +256,11 @@ void DanhGiaScreen::renderDanhSachDanhGiaCuaToi() {
             ImGui::Spacing();
 
             // Hiển thị số sao (chỉ xem)
+            int soSao = dg.soSao;
             Widgets::StarRating(
                 nullptr,
                 ("my_star_" + dg.id).c_str(),
-                const_cast<int&>(dg.soSao),
+                soSao,
                 true, // readonly
                 18.0f
             );

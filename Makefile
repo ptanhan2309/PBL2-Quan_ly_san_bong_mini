@@ -16,7 +16,7 @@ IMGUI_SOURCES := $(wildcard third_party/imgui/*.cpp) \
 ifeq ($(OS),Windows_NT)
     GUI_TARGET := $(GUI_TARGET).exe
     GLFW_INCLUDE := -Ithird_party/glfw/include
-    GLFW_LIB := -Lthird_party/glfw/lib -lglfw3 -lopengl32 -lgdi32 -static-libgcc -static-libstdc++
+    GLFW_LIB := -Lthird_party/glfw/lib -lglfw3 -lopengl32 -lgdi32 -luser32 -static-libgcc -static-libstdc++
     EXE_EXT := .exe
 else
     GLFW_INCLUDE := -Ithird_party/glfw/include
@@ -146,7 +146,15 @@ test-tournament: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_tournament.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_tournament$(EXE_EXT)
 	$(call run_test,test_tournament)
 
+# Kiểm tra môi trường chạy và sao lưu không cần GPU hoặc dữ liệu thật.
+.PHONY: test-runtime
+test-runtime: | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/test_runtime_environment.cpp src/GUI/App/RuntimeEnvironment.cpp -o $(BUILD_DIR)/test_runtime_environment$(EXE_EXT) $(if $(filter Windows_NT,$(OS)),-luser32,)
+	./$(BUILD_DIR)/test_runtime_environment$(EXE_EXT)
+
 test:
+	$(MAKE) test-multi-facility
+	$(MAKE) test-runtime
 	$(MAKE) test-core
 	$(MAKE) test-avl-tree
 	$(MAKE) test-schedule-index
@@ -173,3 +181,14 @@ clean:
 test-suggestion: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_suggestion.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_suggestion$(EXE_EXT)
 	$(call run_test,test_suggestion)
+
+# Kiểm tra bố cục ImGui không cần cửa sổ GLFW/OpenGL hoặc dữ liệu thật.
+.PHONY: test-ui-layout
+test-ui-layout: | $(BUILD_DIR)
+	$(CXX) $(GUI_CXXFLAGS) tests/test_ui_layout.cpp $(wildcard src/GUI/Theme/*.cpp) $(wildcard src/GUI/Widgets/*.cpp) src/Core/DateTime.cpp $(wildcard third_party/imgui/*.cpp) -o $(BUILD_DIR)/test_ui_layout$(EXE_EXT)
+	./$(BUILD_DIR)/test_ui_layout$(EXE_EXT)
+
+.PHONY: test-multi-facility
+test-multi-facility: $(BUILD_DIR)/biz_sources.rsp
+	$(CXX) $(CXXFLAGS) tests/test_multi_facility.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_multi_facility$(EXE_EXT)
+	$(call run_test,test_multi_facility)

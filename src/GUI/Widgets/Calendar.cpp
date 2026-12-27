@@ -1,4 +1,7 @@
 #include "GUI/Widgets/Calendar.h"
+#include "GUI/Widgets/Layout.h"
+#include <algorithm>
+#include <cmath>
 
 #include <chrono>
 #include <ctime>
@@ -95,7 +98,8 @@ bool Calendar(
 
     ImVec2 size = kichThuoc;
     if (size.x <= 0.0f) size.x = ImGui::GetContentRegionAvail().x;
-    if (size.y <= 0.0f) size.y = 360.0f;
+    if (size.y <= 0.0f) size.y = 0.0f;
+    size.x = RongVua(size.x);
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, GUI::Theme::Colors::WhiteCard);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
@@ -103,11 +107,11 @@ bool Calendar(
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
     ImGui::PushStyleColor(ImGuiCol_Border, GUI::Theme::Colors::BorderLight);
 
-    if (ImGui::BeginChild("##CalendarContainer", size, true, ImGuiWindowFlags_NoScrollbar)) {
+    if (ImGui::BeginChild("##CalendarContainer", size, ImGuiChildFlags_Borders | (size.y <= 0 ? ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize : ImGuiChildFlags_None))) {
         // ==========================================
         // 1. THANH ĐIỀU HƯỚNG THÁNG / NĂM
         // ==========================================
-        float availW = ImGui::GetContentRegionAvail().x;
+
 
         // Nút chuyển tháng trước
         if (NutPhu("<##prev_m", ImVec2(32.0f, 28.0f))) {
@@ -124,13 +128,13 @@ bool Calendar(
         char monthTitle[64];
         std::snprintf(monthTitle, sizeof(monthTitle), u8"Tháng %02d / %d", state.thang, state.nam);
 
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4.0f);
+        ImGui::AlignTextToFramePadding();
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
         ImGui::TextUnformatted(monthTitle);
         ImGui::PopStyleColor();
 
         ImGui::SameLine();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 4.0f);
+
 
         // Nút chuyển tháng sau
         if (NutPhu(">##next_m", ImVec2(32.0f, 28.0f))) {
@@ -141,7 +145,7 @@ bool Calendar(
             }
         }
 
-        ImGui::SameLine(availW - 84.0f);
+        CungHangNeuVua(80.0f, 12.0f);
 
         // Nút quay về Hôm nay
         if (NutPhu(u8"Hôm nay", ImVec2(80.0f, 28.0f))) {
@@ -167,7 +171,7 @@ bool Calendar(
 
         float cellSpacing = 4.0f;
         float totalCellsW = ImGui::GetContentRegionAvail().x;
-        float cellW = (totalCellsW - (6 * cellSpacing)) / 7.0f;
+        float cellW = std::max(1.0f, std::floor((totalCellsW - 6 * cellSpacing) / 7.0f));
         float cellH = 38.0f;
 
         for (int col = 0; col < 7; ++col) {
@@ -176,20 +180,10 @@ bool Calendar(
             // Cột Chủ Nhật tô màu đỏ nhấn mạnh ngày cuối tuần
             ImVec4 textColor = (col == 6) ? GUI::Theme::Colors::RedDanger : GUI::Theme::Colors::MutedText;
 
-            ImVec2 curPos = ImGui::GetCursorPos();
-            ImVec2 textSize = ImGui::CalcTextSize(thuLabels[col]);
-            float textOffset = (cellW - textSize.x) * 0.5f;
-            if (textOffset < 0.0f) textOffset = 0.0f;
-
-            ImGui::SetCursorPosX(curPos.x + textOffset);
             ImGui::PushStyleColor(ImGuiCol_Text, textColor);
-            ImGui::TextUnformatted(thuLabels[col]);
+            TextFit(thuLabels[col], cellW, 0.5f);
             ImGui::PopStyleColor();
-
-            ImGui::SetCursorPos(ImVec2(curPos.x + cellW + cellSpacing, curPos.y));
         }
-
-        ImGui::NewLine();
         ImGui::Spacing();
 
         // ==========================================

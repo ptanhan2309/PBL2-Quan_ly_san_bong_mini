@@ -47,7 +47,7 @@ private:
     int loaiSanChon_ = 5;
     int thoiLuongChon_ = 60;
     std::string tuKhoaCoSo_;
-    std::string ownerIdChon_;
+    std::string facilityIdChon_;
     std::string tenCoSoChon_;
     std::string diaChiCoSoChon_;
     std::string ngayChon_;

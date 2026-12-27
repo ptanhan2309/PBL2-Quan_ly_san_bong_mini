@@ -10,6 +10,7 @@
 #include <backends/imgui_impl_opengl3.h>
 
 #include "GUI/App/Facade.h"
+#include "GUI/App/RuntimeEnvironment.h"
 #include "GUI/App/ScreenManager.h"
 #include "GUI/Screens/Auth/AuthScreen.h"
 #include "GUI/Theme/Fonts.h"
@@ -26,13 +27,17 @@
 
 namespace {
 
+namespace Runtime = GUI::App::Runtime;
+
 void glfwErrorCallback(int error, const char* description) {
-    std::cerr << "Lỗi GLFW " << error << ": " << description << '\n';
+    Runtime::log("ERROR", u8"Lỗi GLFW " + std::to_string(error) + ": " + (description ? description : ""));
 }
 
 void setWindowIcon(GLFWwindow* window) {
 #if HAS_STB_IMAGE
-    if (!std::filesystem::exists("assets/icon.png")) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file("assets/icon.png", ec)) {
+        Runtime::log("WARN", u8"Không có assets/icon.png; dùng icon mặc định của hệ điều hành.");
         return;
     }
 
@@ -40,7 +45,7 @@ void setWindowIcon(GLFWwindow* window) {
     int channels = 0;
     icon.pixels = stbi_load("assets/icon.png", &icon.width, &icon.height, &channels, 4);
     if (icon.pixels == nullptr) {
-        std::cerr << "Không thể đọc assets/icon.png; bỏ qua icon cửa sổ.\n";
+        Runtime::log("WARN", u8"Không thể đọc assets/icon.png; dùng icon mặc định.");
         return;
     }
     glfwSetWindowIcon(window, 1, &icon);
@@ -48,11 +53,6 @@ void setWindowIcon(GLFWwindow* window) {
 #else
     (void)window;
 #endif
-}
-
-// Callback khi người dùng nhấn nút đóng cửa sổ: đảm bảo lưu trữ toàn bộ dữ liệu an toàn
-void windowCloseCallback(GLFWwindow* /*window*/) {
-    GUI::App::Facade::getInstance().saveData();
 }
 
 }  // namespace
@@ -66,9 +66,10 @@ Application::~Application() {
 bool Application::init() {
     glfwSetErrorCallback(glfwErrorCallback);
     if (glfwInit() == GLFW_FALSE) {
-        std::cerr << "Không thể khởi tạo GLFW.\n";
+        Runtime::fatal(u8"Không thể khởi tạo GLFW.");
         return false;
     }
+    glfwReady_ = true;
 
 #if defined(__APPLE__)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -79,8 +80,7 @@ bool Application::init() {
 
     window_ = glfwCreateWindow(1320, 800, u8"Quản lý sân bóng mini", nullptr, nullptr);
     if (window_ == nullptr) {
-        std::cerr << "Không thể tạo cửa sổ GLFW.\n";
-        glfwTerminate();
+        Runtime::fatal(u8"Không thể tạo cửa sổ GLFW.");
         return false;
     }
 
@@ -91,35 +91,37 @@ bool Application::init() {
     glfwMakeContextCurrent(window_);
     glfwSwapInterval(1); // VSync
 
-    // Đăng ký callback lưu dữ liệu khi cửa sổ đóng
-    glfwSetWindowCloseCallback(window_, windowCloseCallback);
-
     // Khởi tạo Dear ImGui context và thiết lập backend GLFW + OpenGL3
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    imguiReady_ = true;
+    Widgets::SetErrorLogHandler([](const std::string& message) { Runtime::log("ERROR", message); });
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     ImGui::GetIO().IniFilename = nullptr;
 
     // Áp dụng bảng màu và kiểu dáng sân bóng mini toàn cục
     GUI::Theme::apply();
 
-    if (!ImGui_ImplGlfw_InitForOpenGL(window_, true) ||
-        !ImGui_ImplOpenGL3_Init("#version 130")) {
-        std::cerr << "Không thể khởi tạo backend ImGui.\n";
-        ImGui_ImplOpenGL3_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
-        ImGui::DestroyContext();
-        glfwDestroyWindow(window_);
-        window_ = nullptr;
-        glfwTerminate();
+    glfwBackendReady_ = ImGui_ImplGlfw_InitForOpenGL(window_, true);
+    glBackendReady_ = glfwBackendReady_ && ImGui_ImplOpenGL3_Init("#version 130");
+    if (!glBackendReady_) {
+        Runtime::fatal(u8"Không thể khởi tạo backend ImGui/OpenGL.");
         return false;
     }
 
-    // Nạp bộ font chữ UTF-8 tiếng Việt
-    GUI::Theme::loadFonts();
+    // Font đã có dự phòng; thông báo/log khi phải dùng font mặc định.
+    const auto fonts = GUI::Theme::loadFonts();
+    if (fonts.regular && fonts.heading == fonts.regular) {
+        Runtime::log("WARN", u8"Đang dùng font dự phòng; một số glyph tiếng Việt có thể thiếu.");
+        Widgets::ToastCanhBao(u8"Đang dùng font chữ dự phòng.");
+    }
 
-    // LÝ DO CHỌN: Nạp dữ liệu từ FileManager qua Facade khi ứng dụng khởi động
-    GUI::App::Facade::getInstance().loadData();
+    // Không mở màn hình nghiệp vụ, không lưu đè cache nếu nạp dữ liệu thất bại.
+    const auto loaded = GUI::App::Facade::getInstance().loadData();
+    if (!loaded.ok) {
+        Runtime::fatal(loaded.loi);
+        return false;
+    }
 
     // Mặc định nạp màn hình xác thực.
     GUI::App::ScreenManager::getInstance().replace(
@@ -129,9 +131,14 @@ bool Application::init() {
     return true;
 }
 
-void Application::run() {
+void Application::warnLegacyData() {
+    Runtime::log("WARN", u8"Phát hiện build/data; không sử dụng hoặc xóa thư mục này.");
+    Widgets::ToastCanhBao(u8"Phát hiện build/data cũ. Ứng dụng chỉ dùng data ở thư mục gốc. Hãy sao lưu và đối chiếu trước khi xóa.");
+}
+
+bool Application::run() {
     if (!initialized_) {
-        return;
+        return false;
     }
 
     try {
@@ -159,27 +166,29 @@ void Application::run() {
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
             glfwSwapBuffers(window_);
         }
+        // LÝ DO CHỌN: Chỉ lưu một lần khi thoát bình thường, không lưu cache sau lỗi.
+        const auto saved = GUI::App::Facade::getInstance().saveData();
+        if (!saved.ok) {
+            Runtime::fatal(saved.loi);
+            return false;
+        }
+        return true;
     } catch (const std::exception& e) {
-        std::cerr << "[CRITICAL ERROR] Ngoại lệ không xác định trong vòng lặp Application: " << e.what() << std::endl;
+        Runtime::fatal(u8"Lỗi ngoài dự kiến trong ứng dụng: " + std::string(e.what()));
     } catch (...) {
-        std::cerr << "[CRITICAL ERROR] Ngoại lệ không xác định trong vòng lặp Application!" << std::endl;
+        Runtime::fatal(u8"Lỗi ngoài dự kiến trong ứng dụng.");
     }
+    return false;
 }
 
 void Application::shutdown() {
-    if (!initialized_) {
-        return;
-    }
-
-    // LÝ DO CHỌN: Lưu lại toàn bộ dữ liệu tài khoản và nghiệp vụ trước khi thoát ứng dụng
-    GUI::App::Facade::getInstance().saveData();
-
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-    glfwDestroyWindow(window_);
+    // Dọn đúng phần đã khởi tạo, kể cả khi init thất bại nửa chừng.
+    Widgets::SetErrorLogHandler({});
+    if (glBackendReady_) ImGui_ImplOpenGL3_Shutdown();
+    if (glfwBackendReady_) ImGui_ImplGlfw_Shutdown();
+    if (imguiReady_) ImGui::DestroyContext();
+    if (window_) glfwDestroyWindow(window_);
+    if (glfwReady_) glfwTerminate();
     window_ = nullptr;
-    glfwTerminate();
-    initialized_ = false;
+    glfwReady_ = imguiReady_ = glfwBackendReady_ = glBackendReady_ = initialized_ = false;
 }
-

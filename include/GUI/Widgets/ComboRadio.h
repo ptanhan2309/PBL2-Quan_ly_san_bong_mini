@@ -14,7 +14,8 @@ bool Combo(
     const char* id,
     int& selectedIndex,
     const std::vector<std::string>& items,
-    const char* loi = nullptr
+    const char* loi = nullptr,
+    float width = 0.0f
 );
 
 // Nút chọn một Radio đơn lẻ

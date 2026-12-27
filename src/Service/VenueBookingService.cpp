@@ -79,11 +79,11 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
     }
     const VenueFacilityRecord* facility = nullptr;
     for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
-        if (node->data.ownerId == field->ownerId) {
+        if (node->data.facilityKey() == field->facilityKey() && node->data.ownerId == field->ownerId) {
             facility = &node->data;
         }
     }
-    if (facility == nullptr) {
+    if (facility == nullptr || !facility->active) {
         error = "Không tìm thấy cơ sở của sân.";
         return false;
     }
@@ -95,7 +95,7 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
     const int start = AvailabilityService::minutes(request.startTime);
     const int opening = AvailabilityService::minutes(facility->openTime);
     const int closing = AvailabilityService::minutes(facility->closeTime);
-    if (opening < 0 || closing <= opening || start < opening || start + request.durationMinutes > closing) {
+    if (opening < 0 || closing <= opening || start < opening || start + request.durationMinutes > closing || (start - opening) % 30 != 0) {
         error = "Khung giờ nằm ngoài giờ hoạt động của cơ sở.";
         return false;
     }
@@ -105,7 +105,7 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
         return false;
     }
     long long priceVnd = 0;
-    if (!VenueRules::findPrice(prices, field->ownerId, field->size,
+    if (!VenueRules::findPrice(prices, field->facilityKey(), field->size,
                                request.durationMinutes, request.startTime,
                                priceVnd)) {
         error = "Cơ sở chưa cấu hình giá cho ca đã chọn.";

@@ -107,7 +107,7 @@ bool ReportService::buildOwnerDashboard(
     ReportDashboardMetrics& metrics,
     LinkedList<ReportRevenueDay>& revenueByDay,
     LinkedList<ReportBookingRecord>& recentBookings,
-    std::string& error
+    std::string& error, const std::string& facilityId
 ) const {
     metrics = {};
     revenueByDay.clear();
@@ -121,7 +121,7 @@ bool ReportService::buildOwnerDashboard(
     }
 
     for (auto* node = fields.get_head(); node != nullptr; node = node->next) {
-        if (node->data.ownerUserId == ownerUserId) {
+        if (node->data.ownerUserId == ownerUserId && (facilityId.empty() || node->data.facilityId == facilityId)) {
             ++metrics.totalFields;
         }
     }
@@ -169,7 +169,7 @@ bool ReportService::buildOwnerDashboard(
     LinkedList<ReportBookingRecord> ownerBookings;
     for (auto* node = bookings.get_head(); node != nullptr; node = node->next) {
         const ReportBookingRecord& booking = node->data;
-        if (booking.ownerUserId != ownerUserId) {
+        if (booking.ownerUserId != ownerUserId || (!facilityId.empty() && booking.facilityId != facilityId)) {
             continue;
         }
         bool belongsToAnotherOwner = false;

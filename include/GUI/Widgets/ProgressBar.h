@@ -5,8 +5,8 @@
 
 namespace Widgets {
 
-// LÝ DO CHỌN: ProgressBar chia 4 thanh nhỏ đại diện cho 4 bước tiến độ,
-// không hiển thị ký hiệu %, giúp người dùng dễ dàng theo dõi từng giai đoạn trực quan.
+// LÝ DO CHỌN: ProgressBar hiển thị giá trị liên tục,
+// nhãn giá trị đặt riêng.
 void ProgressBar(
     float tyLe,
     const char* nhanTuyChon = nullptr,

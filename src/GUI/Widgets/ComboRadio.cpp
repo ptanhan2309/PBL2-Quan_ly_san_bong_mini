@@ -1,6 +1,7 @@
 #include "GUI/Widgets/ComboRadio.h"
 
 #include <imgui.h>
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Theme/Theme.h"
 
 namespace Widgets {
@@ -10,7 +11,7 @@ namespace {
 void HienThiNhan(const char* label) {
     if (label != nullptr && label[0] != '\0') {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-        ImGui::TextUnformatted(label);
+        ImGui::TextWrapped("%s", label);
         ImGui::PopStyleColor();
         ImGui::Spacing();
     }
@@ -19,7 +20,7 @@ void HienThiNhan(const char* label) {
 void HienThiLoi(const char* loi) {
     if (loi != nullptr && loi[0] != '\0') {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
-        ImGui::TextUnformatted(loi);
+        ImGui::TextWrapped("%s", loi);
         ImGui::PopStyleColor();
     }
 }
@@ -31,7 +32,8 @@ bool Combo(
     const char* id,
     int& selectedIndex,
     const std::vector<std::string>& items,
-    const char* loi
+    const char* loi,
+    float width
 ) {
     ImGui::PushID(id);
     HienThiNhan(label);
@@ -46,10 +48,11 @@ bool Combo(
                                   ? items[selectedIndex].c_str()
                                   : "";
 
-    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::SetNextItemWidth(RongVua(width));
     bool changed = false;
     if (ImGui::BeginCombo("##combo", previewText)) {
         for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+            ImGui::PushID(i);
             const bool isSelected = (selectedIndex == i);
             if (ImGui::Selectable(items[i].c_str(), isSelected)) {
                 selectedIndex = i;
@@ -58,10 +61,12 @@ bool Combo(
             if (isSelected) {
                 ImGui::SetItemDefaultFocus();
             }
+            ImGui::PopID();
         }
         ImGui::EndCombo();
     }
 
+    if (ImGui::IsItemHovered() && *previewText) ImGui::SetTooltip("%s", previewText);
     if (coLoi) {
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
@@ -89,7 +94,7 @@ bool RadioGroup(
     bool changed = false;
     for (size_t i = 0; i < options.size(); ++i) {
         if (i > 0 && ngang) {
-            ImGui::SameLine(0.0f, 16.0f);
+            CungHangNeuVua(ImGui::CalcTextSize(options[i].second.c_str()).x + ImGui::GetFrameHeight() + 12, 16);
         }
         if (ImGui::RadioButton(options[i].second.c_str(), selectedValue == options[i].first)) {
             selectedValue = options[i].first;

@@ -12,6 +12,7 @@ struct TableColumn {
     std::string tenCot;
     float chieuRong = 0.0f; // 0: tự động co giãn theo tỷ lệ
     ImGuiTableColumnFlags flags = 0;
+    float align = 0.0f; // 0: trái, 0.5: giữa, 1: phải
 };
 
 // Dữ liệu của một dòng trong bảng
@@ -19,6 +20,7 @@ struct TableRow {
     std::string id;
     std::vector<std::string> oDuLieu;
     void* duLieuTuyChon = nullptr;
+    std::vector<std::string> khoaSapXep; // Giá trị gốc để sắp xếp, nếu có
 };
 
 // Trạng thái tìm kiếm, sắp xếp và phân trang của bảng
@@ -28,11 +30,13 @@ struct TableState {
     int trangHienTai = 1;
     int cotSapXep = 0;
     bool sapXepTangDan = true;
-    int dongDangChon = -1; // Index trong danh sách gốc
+    std::string idDangChon; // ID ổn định khi lọc hoặc nạp lại
 };
 
 // LÝ DO CHỌN: Bảng dữ liệu chuyên nghiệp bọc ImGuiTable kết hợp tìm kiếm tức thời,
 // sắp xếp theo từng cột, tô xen kẽ dòng, phân trang linh hoạt và callback khi click dòng.
+std::string TuKhoaThuong(const std::string& value);
+void TextCell(const char* text, float align = 0.0f, bool wrap = false);
 bool Table(
     const char* id,
     const std::vector<TableColumn>& cacCot,

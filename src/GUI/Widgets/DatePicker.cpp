@@ -10,6 +10,7 @@
 #include "Core/DateTime.h"
 #include "GUI/Theme/Theme.h"
 #include "GUI/Widgets/InputFields.h"
+#include "GUI/Widgets/Layout.h"
 
 namespace Widgets {
 
@@ -72,14 +73,15 @@ bool DatePicker(
     const char* id,
     std::string& dateStr,
     const char* loi,
-    bool choPhepNgayQuaKhu
+    bool choPhepNgayQuaKhu,
+    float width
 ) {
     ImGui::PushID(id);
 
     if (label != nullptr && label[0] != '\0') {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
         if (GUI::Theme::getFonts().label) ImGui::PushFont(GUI::Theme::getFonts().label);
-        ImGui::TextUnformatted(label);
+        ImGui::TextWrapped("%s", label);
         if (GUI::Theme::getFonts().label) ImGui::PopFont();
         ImGui::PopStyleColor();
         ImGui::Spacing();
@@ -104,12 +106,10 @@ bool DatePicker(
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.5f);
     }
 
-    float nutLichWidth = 76.0f;
-    float availWidth = std::min(420.0f, ImGui::GetContentRegionAvail().x);
-    float dateInputWidth = std::max(
-        1.0f,
-        availWidth - nutLichWidth - ImGui::GetStyle().ItemSpacing.x
-    );
+    const float availWidth = RongVua(width > 0 ? width : 420.0f);
+    const float nutLichWidth = std::min(76.0f, availWidth);
+    const bool canInline = availWidth >= nutLichWidth + 100.0f + ImGui::GetStyle().ItemSpacing.x;
+    const float dateInputWidth = canInline ? availWidth - nutLichWidth - ImGui::GetStyle().ItemSpacing.x : availWidth;
     bool changed = InputText(
         nullptr,
         "##date_txt_id",
@@ -124,7 +124,7 @@ bool DatePicker(
         ImGui::PopStyleColor();
     }
 
-    ImGui::SameLine();
+    if (canInline) ImGui::SameLine();
 
     // Nút mở lịch popup
     ImGui::PushStyleColor(ImGuiCol_Button, GUI::Theme::Colors::WhiteCard);

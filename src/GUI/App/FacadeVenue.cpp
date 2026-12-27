@@ -1,4 +1,5 @@
 ﻿#include "GUI/App/Facade.h"
+#include "GUI/Widgets/Toast.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -15,21 +16,73 @@ namespace GUI::App {
 using namespace detail;
 
 bool Facade::getBaoCaoDashboard(ReportDashboardMetrics& metrics, LinkedList<ReportRevenueDay>& doanhThuTheoNgay,
-                                LinkedList<ReportBookingRecord>& luotDatGanDay, std::string& error) const {
+                                LinkedList<ReportBookingRecord>& luotDatGanDay, std::string& error, const std::string& facilityId) const {
     User* user = Session::getInstance().getUser();
-    if (!user || user->get_user_id().empty()) {
+    if (!user || !user->canManageVenue()) {
         error = u8"Không xác định được chủ sân đang đăng nhập.";
         return false;
     }
+    if (!facilityId.empty()) {
+        const auto facilities = getCoSoCuaChuSan();
+        if (std::none_of(facilities.begin(), facilities.end(), [&](const auto& f){ return f.facilityKey() == facilityId; })) {
+            error = "Không có quyền xem báo cáo cơ sở."; return false;
+        }
+    }
     return report_service_.buildOwnerDashboard(user->get_user_id(), metrics,
-                                               doanhThuTheoNgay, luotDatGanDay, error);
+                                               doanhThuTheoNgay, luotDatGanDay, error, facilityId);
 }
 
+std::vector<VenueFacilityRecord> Facade::getCoSoCuaChuSan() const {
+    std::vector<VenueFacilityRecord> result;
+    const auto* user = Session::getInstance().getUser();
+    if (user && user->canManageVenue())
+        for (const auto& f : facilitiesCache_) if (f.ownerId == user->get_user_id()) result.push_back(f);
+    return result;
+}
+std::string Facade::getCoSoDangChon() const {
+    const auto* owner = Session::getInstance().getUser();
+    if (!owner || !owner->canManageVenue()) return "";
+    const auto& id = Session::getInstance().getFacilityId();
+    for (const auto& f : facilitiesCache_) if (f.ownerId == owner->get_user_id() &&
+        (id.empty() || f.facilityKey() == id)) return f.facilityKey();
+    return ""; // Không âm thầm chuyển sang cơ sở khác khi khóa không hợp lệ.
+}
+bool Facade::chonCoSo(const std::string& id) {
+    for (const auto& f : getCoSoCuaChuSan()) if (f.facilityKey() == id) {
+        Session::getInstance().setFacilityId(id); return true;
+    }
+    return false;
+}
+KetQua Facade::taoCumSan(VenueFacilityRecord facility, const int (&counts)[3],
+                         const long long (&rates)[3], const std::string& rules,
+                         std::vector<std::string>& outFields) {
+    outFields.clear();
+    const auto* user = Session::getInstance().getUser();
+    if (!user || !user->canManageVenue()) return {false, "Cần đăng nhập bằng tài khoản chủ sân."};
+    LinkedList<std::string> ids;
+    std::string error, facilityId;
+    if (!venue_service_.createFacility(user->get_user_id(), facility, counts, rates, rules, facilityId, ids, error))
+        return {false, error};
+    for (auto* n = ids.get_head(); n; n = n->next) outFields.push_back(n->data);
+    refreshCache();
+    if (!chonCoSo(facilityId)) {
+        Widgets::ToastLoi("Đã lưu cơ sở nhưng không thể nạp lại dữ liệu; hãy khởi động lại.");
+        return {true, ""};
+    }
+    return {true, ""};
+}
+KetQua Facade::doiTrangThaiCoSo(bool active) {
+    const auto* user = Session::getInstance().getUser();
+    if (!user || !user->canManageVenue()) return {false, "Cần đăng nhập bằng tài khoản chủ sân."};
+    std::string error;
+    if (!venue_service_.setFacilityActive(user->get_user_id(), getCoSoDangChon(), active, error)) return {false,error};
+    refreshCache(); return {true,""};
+}
 bool Facade::getDanhSachCoSo(LinkedList<VenueFacilityRecord>& f, std::string& err) const { return venue_service_.getFacilities(f, err); }
 
 bool Facade::getGiaThapNhatCoSo(const std::string& ownerId, long long& giaVnd, std::string& err) const { return venue_service_.getLowestPrice(ownerId, giaVnd, err); }
 
-bool Facade::getDanhSachSanTheoChuSan(const std::string& ownerId, int loaiSan, bool gomSanKhongNhanDat,
+bool Facade::getDanhSachSanTheoCoSo(const std::string& ownerId, int loaiSan, bool gomSanKhongNhanDat,
                                      LinkedList<VenueFieldRecord>& fields, std::string& err) const { return venue_service_.getFields(ownerId, loaiSan, gomSanKhongNhanDat, fields, err); }
 
 bool Facade::getKhungGioSan(const std::string& fieldId, const std::string& ngay, int thoiLuongPhut,
@@ -69,17 +122,18 @@ bool Facade::capNhatGiaCoSo(int loaiSan, int thoiLuongPhut, const std::string& g
         error = "Cần đăng nhập bằng tài khoản chủ sân để sửa bảng giá.";
         return false;
     }
-    if (!venue_service_.setFieldPrice(user->get_user_id(), loaiSan, thoiLuongPhut, gioBatDau, giaVnd, error)) return false;
+    if (getCoSoDangChon().empty()) { error = "Chưa chọn cơ sở."; return false; }
+    if (!venue_service_.setFieldPrice(user->get_user_id(), loaiSan, thoiLuongPhut, gioBatDau, giaVnd, error, false, getCoSoDangChon())) return false;
     refreshCache();
     return true;
 }
 std::vector<SanBongInfo> Facade::getDanhSachSanBong() const { return danhSachSan_; }
 
-std::vector<SanBongInfo> Facade::getDanhSachSanBongCuaChuSan() const {
+std::vector<SanBongInfo> Facade::getDanhSachSanBongCuaChuSan(bool allFacilities) const {
     User* user = Session::getInstance().getUser();
     std::vector<SanBongInfo> fields;
     if (!user || !user->canManageVenue()) return fields;
-    for (const auto& f : danhSachSan_) if (f.ownerUserId == user->get_user_id()) fields.push_back(f);
+    for (const auto& f : danhSachSan_) if (f.ownerUserId == user->get_user_id() && (allFacilities || f.facilityId == getCoSoDangChon())) fields.push_back(f);
     return fields;
 }
 
@@ -99,7 +153,7 @@ KetQua Facade::taoNhieuSan(int loaiSan, int soLuong, const std::string& quyDinh,
     if (!owner || !owner->canManageVenue()) return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân trước khi tạo sân."};
     LinkedList<std::string> ids;
     std::string error;
-    if (!field_service_.createMultipleFields(owner->get_user_id(), loaiSan, soLuong, quyDinh, ids, error)) {
+    if (!venue_service_.addFields(owner->get_user_id(), getCoSoDangChon(), loaiSan, soLuong, quyDinh, ids, error)) {
         return {false, error};
     }
     for (auto* n = ids.get_head(); n; n = n->next) outMaSan.push_back(n->data);
@@ -114,7 +168,7 @@ KetQua Facade::suaSanBong(const std::string& maSan, const std::string& tenSan, i
     User* owner = Session::getInstance().getUser();
     if (!owner) return {false, u8"Vui lòng đăng nhập lại."};
 
-    VenueFieldRecord updated{maSan, owner->get_user_id(), tenSan, loaiSan, san->dangBaoTri ? 1 : 0, san->quyDinh};
+    VenueFieldRecord updated{maSan, owner->get_user_id(), tenSan, loaiSan, san->dangBaoTri ? 1 : 0, san->quyDinh, san->facilityId};
     std::string error;
     if (!field_service_.updateField(owner->get_user_id(), updated, error)) return {false, error};
     refreshCache();
@@ -150,12 +204,7 @@ bool Facade::loadAnhSan(std::string& error) {
     for (auto* node = records.get_head(); node != nullptr; node = node->next) {
         loadedImages[node->data.fieldId] = node->data.path;
     }
-    if (records.isEmpty()) {
-        loadedImages["S5-01"] = "assets/images/san_co_fifa_vip.jpg";
-        loadedImages["S5-04"] = "assets/images/san_co_fifa_vip.jpg";
-        loadedImages["S7-01"] = "assets/images/san_den_led_night.jpg";
-        loadedImages["S11-01"] = "assets/images/san_ngoai_troi_view.jpg";
-    }
+    // Không gán đường dẫn ảnh mẫu không có trong assets; giao diện dùng minh họa mặc định.
     mapAnhSan_.swap(loadedImages);
     return true;
 }
@@ -169,6 +218,7 @@ bool Facade::saveAnhSan(std::string& error) {
 }
 
 KetQua Facade::uploadAnhSan(const std::string& maSan, const std::string& duongDanAnh) {
+    if (!anhSanNapThanhCong_) return {false, u8"Chưa đọc được dữ liệu ảnh. Hãy kiểm tra file trước khi sửa."};
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) {
         return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân để tải lên ảnh."};
@@ -198,13 +248,13 @@ std::string Facade::getAnhSan(const std::string& maSan) const {
     return "";
 }
 
-std::vector<KhungGioInfo> Facade::getDanhSachKhungGio() const {
+std::vector<KhungGioInfo> Facade::getDanhSachKhungGio(int duration) const {
     std::vector<KhungGioInfo> slots;
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) return slots;
     LinkedList<VenueSlotRecord> vSlots;
     std::string error;
-    if (!venue_service_.getFacilitySlots(owner->get_user_id(), vSlots, error)) return slots;
+    if (!venue_service_.getFacilitySlots(getCoSoDangChon(), vSlots, error, duration)) return slots;
     int idx = 1;
     for (auto* n = vSlots.get_head(); n; n = n->next) {
         char idBuf[16];
@@ -219,8 +269,9 @@ KetQua Facade::sinhKhungGioTuDong(const std::string& gioMo, const std::string& g
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giờ hoạt động."};
     std::string error;
+    if (getCoSoDangChon().empty()) return {false, "Chưa chọn cơ sở."};
     if (!venue_service_.updateFacilityHours(owner->get_user_id(), gioMo, gioDong,
-                                           buocPhut == 60, buocPhut == 90, error)) {
+                                           buocPhut == 60 || buocPhut == 0, buocPhut == 90 || buocPhut == 0, error, getCoSoDangChon())) {
         return {false, error};
     }
     refreshCache();
@@ -232,7 +283,7 @@ int Facade::getGiaMaTran(const std::string& khungGioStr, int loaiSan) const {
     if (!owner || !owner->canManageVenue()) return 0;
     std::string start, end; int duration = 0;
     if (!tachKhungGio(khungGioStr, start, end, duration)) return 0;
-    const auto key = std::make_tuple(owner->get_user_id(), loaiSan, duration, start);
+    const auto key = std::make_tuple(getCoSoDangChon(), loaiSan, duration, start);
     const auto price = giaMaTranCache_.find(key);
     return price == giaMaTranCache_.end()
         ? 0
@@ -246,27 +297,28 @@ KetQua Facade::capNhatGiaMaTran(const std::string& khungGioStr, int loaiSan, int
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giá."};
     std::string error;
-    if (!venue_service_.setFieldPrice(owner->get_user_id(), loaiSan, duration, start, giaMoi, error, apDungTatCaCungLoai)) {
+    if (getCoSoDangChon().empty()) return {false, "Chưa chọn cơ sở."};
+    if (!venue_service_.setFieldPrice(owner->get_user_id(), loaiSan, duration, start, giaMoi, error, apDungTatCaCungLoai, getCoSoDangChon())) {
         return {false, error};
     }
     refreshCache();
     return {true, ""};
 }
 
-std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinhTrangSlotTheoNgay(const std::string& ngay) {
+std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinhTrangSlotTheoNgay(const std::string& ngay, int duration) {
     std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> maTran;
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) return maTran;
 
     std::string error;
-    int dur = venue_service_.getFacilitySlotDuration(owner->get_user_id(), error);
+    int dur = duration == 0 ? venue_service_.getFacilitySlotDuration(getCoSoDangChon(), error) : duration;
     if (dur == 0) return maTran;
 
     LinkedList<VenueFieldRecord> fields;
-    if (!venue_service_.getFields(owner->get_user_id(), 0, true, fields, error)) return maTran;
+    if (!venue_service_.getFields(getCoSoDangChon(), 0, true, fields, error)) return maTran;
 
     LinkedList<VenueSlotRecord> baseSlots;
-    if (!venue_service_.getFacilitySlots(owner->get_user_id(), baseSlots, error)) return maTran;
+    if (!venue_service_.getFacilitySlots(getCoSoDangChon(), baseSlots, error, dur)) return maTran;
     for (auto* fn = fields.get_head(); fn; fn = fn->next) {
         LinkedList<VenueSlotRecord> slots;
         if (fn->data.status != 0) slots = baseSlots;

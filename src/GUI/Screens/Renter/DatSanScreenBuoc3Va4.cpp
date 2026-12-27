@@ -16,6 +16,7 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/DatePicker.h"
 #include "GUI/Widgets/ProgressBar.h"
 #include "GUI/Widgets/Toast.h"
@@ -63,8 +64,7 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
         ImGui::Spacing();
 
         // Chọn ngày đá
-        ImGui::SetNextItemWidth(260.0f);
-        if (Widgets::DatePicker(u8"Ngày thi đấu", "##renter_booking_date", ngayChon_)) {
+        if (Widgets::DatePicker(u8"Ngày thi đấu", "##renter_booking_date", ngayChon_, nullptr, false, 260.0f)) {
             cacCaDangChon_.clear();
             reloadSlots();
         }
@@ -75,11 +75,11 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
 
         if (pastDate) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Danger);
-            ImGui::TextUnformatted(u8"[!] Không thể đặt sân cho ngày đã qua trong quá khứ.");
+            ImGui::TextWrapped(u8"[!] Không thể đặt sân cho ngày đã qua trong quá khứ.");
             ImGui::PopStyleColor();
         } else if (!validDate) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Danger);
-            ImGui::TextUnformatted(u8"[!] Vui lòng nhập ngày hợp lệ theo định dạng dd/MM/yyyy.");
+            ImGui::TextWrapped(u8"[!] Vui lòng nhập ngày hợp lệ theo định dạng dd/MM/yyyy.");
             ImGui::PopStyleColor();
         } else if (danhSachKhungGioTrong_.isEmpty()) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
@@ -90,12 +90,14 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
             ImGui::TextUnformatted(u8"Khung giờ thi đấu");
             if (GUI::Theme::getFonts().title) ImGui::PopFont();
             ImGui::TextWrapped(u8"Chọn các ca liên tiếp; giá tiền hiển thị theo từng ca.");
-            Widgets::BadgeTrong(u8"Còn trống"); ImGui::SameLine();
-            Widgets::BadgeDaDat(u8"Đã đặt"); ImGui::SameLine();
+            Widgets::BadgeTrong(u8"Còn trống"); Widgets::CungHangNeuVua(116);
+            Widgets::BadgeDaDat(u8"Đã đặt"); Widgets::CungHangNeuVua(110);
             Widgets::Badge(u8"Đã qua", GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::TextSecondary);
+            Widgets::CungHangNeuVua(126);
+            Widgets::Badge(u8"Đang chọn", GUI::Theme::Colors::Primary, GUI::Theme::Colors::Surface);
             ImGui::Spacing();
 
-            const float gridWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 14.0f);
+            const float gridWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
             const int columns = std::max(1, std::min(6, static_cast<int>((gridWidth + 10.0f) / 172.0f)));
             const float slotWidth = (gridWidth - (columns - 1) * 10.0f) / columns;
             int slotIndex = 0;
@@ -121,7 +123,7 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
                     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, GUI::Theme::Colors::PrimaryHover);
                     ImGui::PushStyleColor(ImGuiCol_Text,          GUI::Theme::Colors::Surface);
                 } else if (slot.available && !slot.past) {
-                    ImGui::PushStyleColor(ImGuiCol_Button,        GUI::Theme::Colors::Surface);
+                    ImGui::PushStyleColor(ImGuiCol_Button,        GUI::Theme::Colors::PrimaryLight);
                     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, GUI::Theme::Colors::PrimaryLight);
                     ImGui::PushStyleColor(ImGuiCol_Text,          GUI::Theme::Colors::TextPrimary);
                 } else {
@@ -189,7 +191,7 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
         ImGui::NewLine();
         if (!loiChonCa_.empty()) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Danger);
-            ImGui::Text(u8"[!] %s", loiChonCa_.c_str());
+            ImGui::TextWrapped(u8"[!] %s", loiChonCa_.c_str());
             ImGui::PopStyleColor();
         }
 
@@ -216,7 +218,7 @@ void DatSanScreen::renderBuoc3ChonNgayVaKhungGio() {
             buocHienTai_ = 2;
         }
 
-        if (ImGui::GetContentRegionAvail().x >= 450.0f) ImGui::SameLine(0.0f, 12.0f);
+        Widgets::CungHangNeuVua(180, 12);
         ImGui::BeginDisabled(cacCaDangChon_.isEmpty());
         if (Widgets::NutChinh(u8"Tiếp tục", ImVec2(180.0f, 38.0f))) {
             buocHienTai_ = 4;
@@ -251,7 +253,7 @@ void DatSanScreen::renderBuoc4XacNhan() {
         ImFont* titleFont = GUI::Theme::getFonts().title;
         if (titleFont != nullptr) ImGui::PushFont(titleFont);
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::PrimaryDark);
-        ImGui::Text(u8"Tổng tiền thuê sân: %s", dinhDangTien(giaGoc_).c_str());
+        ImGui::TextWrapped(u8"Tổng tiền thuê sân: %s", dinhDangTien(giaGoc_).c_str());
         ImGui::PopStyleColor();
         if (titleFont != nullptr) ImGui::PopFont();
 
@@ -265,7 +267,7 @@ void DatSanScreen::renderBuoc4XacNhan() {
             buocHienTai_ = 3;
         }
 
-        ImGui::SameLine(0.0f, 12.0f);
+        Widgets::CungHangNeuVua(240, 12);
         ImGui::BeginDisabled(cacCaDangChon_.isEmpty());
         if (Widgets::NutChinh(u8"Xác nhận đặt giữ chỗ ngay", ImVec2(240.0f, 38.0f))) {
             LinkedList<VenueBookingRequest> requests;
@@ -308,11 +310,11 @@ void DatSanScreen::renderPhieuDatSan() {
         ImGui::Spacing();
 
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
-        ImGui::Text(u8"• Mã đơn đặt sân: %s", maDonDaDat_.c_str());
-        ImGui::Text(u8"• Cơ sở sân: %s", tenCoSoChon_.c_str());
-        ImGui::Text(u8"• Sân bóng: %s (%s)", tenSanChon_.c_str(), maSanChon_.c_str());
-        ImGui::Text(u8"• Ngày đá: %s  |  Ca: %s (%d phút)", ngayChon_.c_str(), khungGioChon_.c_str(), thoiLuongChon_);
-        ImGui::Text(u8"• Tổng tiền thuê sân: %s", dinhDangTien(giaGoc_).c_str());
+        ImGui::TextWrapped(u8"• Mã đơn đặt sân: %s", maDonDaDat_.c_str());
+        ImGui::TextWrapped(u8"• Cơ sở sân: %s", tenCoSoChon_.c_str());
+        ImGui::TextWrapped(u8"• Sân bóng: %s (%s)", tenSanChon_.c_str(), maSanChon_.c_str());
+        ImGui::TextWrapped(u8"• Ngày đá: %s  |  Ca: %s (%d phút)", ngayChon_.c_str(), khungGioChon_.c_str(), thoiLuongChon_);
+        ImGui::TextWrapped(u8"• Tổng tiền thuê sân: %s", dinhDangTien(giaGoc_).c_str());
         ImGui::PopStyleColor();
 
         ImGui::Spacing();
@@ -325,10 +327,10 @@ void DatSanScreen::renderPhieuDatSan() {
             onXemLichCuaToi_();
         }
 
-        ImGui::SameLine(0.0f, 12.0f);
+        Widgets::CungHangNeuVua(180, 12);
         if (Widgets::NutPhu(u8"Đặt thêm sân khác", ImVec2(180.0f, 38.0f))) {
             buocHienTai_ = 1;
-            ownerIdChon_.clear();
+            facilityIdChon_.clear();
             maSanChon_.clear();
             khungGioChon_.clear();
             cacCaDangChon_.clear();

@@ -16,6 +16,7 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/Modal.h"
 #include "GUI/Widgets/Toast.h"
 
@@ -78,7 +79,7 @@ std::string dinhDangTien(int soTien) {
 void LichDatScreen::onEnter() {
     tableCols_ = {
         {u8"Mã đơn", 100.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Sân bóng", 110.0f, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Sân bóng", 110.0f, ImGuiTableColumnFlags_WidthStretch},
         {u8"Ngày đá", 110.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Khung giờ", 140.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Giá tiền", 120.0f, ImGuiTableColumnFlags_WidthFixed},
@@ -138,13 +139,14 @@ void LichDatScreen::reloadViewModel() {
         row.id = don.maDon;
         row.oDuLieu = {
             don.maDon,
-            u8"Sân " + don.maSan,
+            don.tenCoSo.empty() ? u8"Sân " + don.maSan : don.tenCoSo + " / " + don.maSan,
             GUI::App::ViewFormat::ngayHienThi(don.ngay),
             don.khungGio,
             dinhDangTien(don.giaTien),
             don.trangThai,
             don.gioBatDau // Dùng để xác định có hiển thị nút hủy
         };
+        row.khoaSapXep = {"", "", DateTime::toIsoDate(don.ngay), "", std::to_string(don.giaTien)};
         tableRows_.push_back(row);
     }
 }
@@ -175,7 +177,7 @@ void LichDatScreen::renderBoLoc() {
     };
 
     for (int i = 0; i < 4; ++i) {
-        if (i > 0 && (ImGui::GetContentRegionAvail().x >= 600.0f || i % 2 == 1)) ImGui::SameLine(0.0f, 8.0f);
+        if (i > 0) Widgets::CungHangNeuVua(ImGui::CalcTextSize(boLocLabels[i]).x + 28, 8);
 
         bool isSelected = (locTrangThai_ == i);
         std::string btnFilterId = std::string(boLocLabels[i]) + "##filter";
@@ -206,6 +208,7 @@ void LichDatScreen::renderTableDonDat() {
         tableState_,
         [this](const Widgets::TableRow& row, int col) {
             if (col == 5) {
+                Widgets::CanGiuaHang(24);
                 Widgets::BookingStatusBadge(row.oDuLieu[5].c_str());
             } else if (col == 6) {
                 // Cột Thao tác: Nút Hủy
@@ -215,6 +218,7 @@ void LichDatScreen::renderTableDonDat() {
                     DateTime::isValidTime(row.oDuLieu[6]) &&
                     !DateTime::isPastSlot(row.oDuLieu[2], row.oDuLieu[6]);
                 if (coTheHuy) {
+                    Widgets::CanGiuaHang(24);
                     std::string btnCancelId = u8"Hủy đơn##" + row.id;
                     if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(80.0f, 24.0f))) {
                         maDonCanHuy_ = row.id;
@@ -222,11 +226,11 @@ void LichDatScreen::renderTableDonDat() {
                     }
                 } else {
                     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
-                    ImGui::TextUnformatted(u8"--");
+                    Widgets::TextCell(u8"--", 0.5f);
                     ImGui::PopStyleColor();
                 }
             } else {
-                ImGui::TextUnformatted(row.oDuLieu[col].c_str());
+                Widgets::TextCell(row.oDuLieu[col].c_str(), col == 4 ? 1.0f : 0.0f);
             }
         }
     );

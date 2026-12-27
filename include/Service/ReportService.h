@@ -37,6 +37,6 @@ public:
         ReportDashboardMetrics& metrics,
         LinkedList<ReportRevenueDay>& revenueByDay,
         LinkedList<ReportBookingRecord>& recentBookings,
-        std::string& error
+        std::string& error, const std::string& facilityId = ""
     ) const;
 };

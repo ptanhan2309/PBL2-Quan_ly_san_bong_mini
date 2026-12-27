@@ -1,16 +1,26 @@
 #pragma once
 
+#include <functional>
+#include <imgui.h>
+
 namespace Widgets {
 
-// Khung nội dung giới hạn bề rộng tối đa, tự co theo chiều cao nội dung.
-// LÝ DO CHỌN: form trải hết 1600px trên màn hình rộng rất khó đọc; giới hạn ~800-1000px
-// giúp mắt quét ngắn hơn. Luôn gọi EndNoiDungHep() tương ứng.
+// LÝ DO CHỌN: Giới hạn vùng thật, không dùng PushItemWidth để chia bố cục.
 void BeginNoiDungHep(const char* id, float beRongToiDa);
 void EndNoiDungHep();
-
-// Hai cột cạnh nhau (rộng theo tỷ lệ), mỗi cột tự co chiều cao. Dùng thay cho Table/Columns
-// để Card (vẽ bằng ImDrawListSplitter riêng) hoạt động an toàn bên trong.
 void BeginCot(const char* id, float beRong);
 void EndCot();
+
+// Hai cột tự xuống hàng khi không đủ chiều rộng tối thiểu.
+void HaiCot(const char* id, float minTrai, float minPhai, float rongPhai,
+            const std::function<void()>& trai, const std::function<void()>& phai);
+
+// Chỉ đặt cùng hàng nếu phần tử tiếp theo thực sự vừa vùng hiện tại.
+bool CungHangNeuVua(float rong, float gap = -1.0f);
+float RongVua(float requested);
+
+// Cắt text UTF-8 theo vùng hiển thị, tooltip giữ toàn bộ nội dung.
+void TextFit(const char* text, float width = 0.0f, float align = 0.0f);
+void CanGiuaHang(float itemHeight, float rowHeight = 44.0f);
 
 }  // namespace Widgets

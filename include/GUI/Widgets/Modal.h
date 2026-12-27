@@ -13,6 +13,10 @@ void MoModalXacNhan(const char* tieuDe);
 // Kiểm tra và kích hoạt mở popup nếu có yêu cầu mở đang chờ
 bool KiemTraVaMoModal(const char* tieuDe);
 
+// Modal chung: luôn giữ bề rộng và tâm theo viewport; gọi EndModal nếu trả true.
+bool BeginModal(const char* tieuDe, float width = 480.0f);
+void EndModal();
+
 // Render modal xác nhận (gọi mỗi frame tại nơi quản lý màn hình hoặc loop)
 bool ModalXacNhan(
     const char* tieuDe,

@@ -18,7 +18,8 @@ public:
     bool init();
 
     // Vòng lặp chính xử lý sự kiện và render khung hình
-    void run();
+    bool run();
+    void warnLegacyData();
 
     // Dọn dẹp tài nguyên và kết thúc ứng dụng an toàn
     void shutdown();
@@ -26,4 +27,8 @@ public:
 private:
     struct GLFWwindow* window_ = nullptr;
     bool initialized_ = false;
+    bool glfwReady_ = false;
+    bool imguiReady_ = false;
+    bool glfwBackendReady_ = false;
+    bool glBackendReady_ = false;
 };

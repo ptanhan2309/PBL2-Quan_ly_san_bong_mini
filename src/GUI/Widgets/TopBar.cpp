@@ -1,6 +1,8 @@
 ﻿#include "GUI/Widgets/TopBar.h"
 
 #include <imgui.h>
+#include <algorithm>
+#include "GUI/Widgets/Layout.h"
 
 #include "GUI/Theme/Fonts.h"
 #include "GUI/Theme/Theme.h"
@@ -29,7 +31,7 @@ void TopBar(
     if (fonts.small) ImGui::PopFont();
     ImGui::SetCursorScreenPos(ImVec2(start.x + 20, start.y + 30));
     if (fonts.heading) ImGui::PushFont(fonts.heading);
-    ImGui::TextUnformatted(tieuDeManHinh ? tieuDeManHinh : "");
+    Widgets::TextFit(tieuDeManHinh ? tieuDeManHinh : "", std::max(1.0f, width - 240.0f));
     if (fonts.heading) ImGui::PopFont();
     const float userX = start.x + width - 204;
     const ImVec2 center(userX + 16, start.y + chieuCao * .5f);

@@ -1,0 +1,3123 @@
+diff --git a/Makefile b/Makefile
+index 54e1062..7309cb0 100644
+--- a/Makefile
++++ b/Makefile
+@@ -153,6 +153,7 @@ test-runtime: | $(BUILD_DIR)
+ 	./$(BUILD_DIR)/test_runtime_environment$(EXE_EXT)
+ 
+ test:
++	$(MAKE) test-multi-facility
+ 	$(MAKE) test-runtime
+ 	$(MAKE) test-core
+ 	$(MAKE) test-avl-tree
+@@ -186,3 +187,8 @@ test-suggestion: $(BUILD_DIR)/biz_sources.rsp
+ test-ui-layout: | $(BUILD_DIR)
+ 	$(CXX) $(GUI_CXXFLAGS) tests/test_ui_layout.cpp $(wildcard src/GUI/Theme/*.cpp) $(wildcard src/GUI/Widgets/*.cpp) src/Core/DateTime.cpp $(wildcard third_party/imgui/*.cpp) -o $(BUILD_DIR)/test_ui_layout$(EXE_EXT)
+ 	./$(BUILD_DIR)/test_ui_layout$(EXE_EXT)
++
++.PHONY: test-multi-facility
++test-multi-facility: $(BUILD_DIR)/biz_sources.rsp
++	$(CXX) $(CXXFLAGS) tests/test_multi_facility.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_multi_facility$(EXE_EXT)
++	$(call run_test,test_multi_facility)
+diff --git a/docs/multi-facility.md b/docs/multi-facility.md
+new file mode 100644
+index 0000000..105abbf
+--- /dev/null
++++ b/docs/multi-facility.md
+@@ -0,0 +1,36 @@
++# Quản lý nhiều cụm sân
++
++## Áp dụng
++Patch này dựa trên bản PBL2 8de66a6 đã áp dụng hai patch UI toàn diện và runtime environment.
++Đóng ứng dụng, sao lưu nguyên thư mục `data/` và đối chiếu `build/data/` trước khi chạy.
++Kiểm tra bằng `git apply --check PBL2-fix-multi-facility.patch` rồi mới áp dụng.
++Không sử dụng `git reset --hard` hoặc xóa dữ liệu. Không chạy song song bản EXE cũ và mới.
++Build lại bằng `make gui` trong terminal có GNU Make/MinGW (Windows). Chạy đúng bản build mới.
++
++## Mô hình và lưu trữ
++- Chủ sân giữ nguyên ownerId. Cụm mới có mã CS-* duy nhất. Sân vật lý có facilityId.
++- Cụm mặc định dùng chính mã ownerId làm khóa tương thích; không đổi mã sân, mã đơn, mã khách.
++- `facilities.txt`: facilityId|ownerId|name|address|phone|open|close|60|90|active.
++- `fields.txt`: giữ sáu cột hiện hành, thêm facilityId ở cuối. Đọc được cả định dạng sáu cột cũ và bảy cột legacy có giá.
++- `prices.txt`: giữ năm cột cũ, thêm facilityId ở cuối. Bảng giá tra theo khóa cơ sở.
++- Lần chạy đầu lấy cấu hình mặc định từ accounts.txt vào facilities.txt. Bản ghi sân/giá cũ chưa có mã cơ sở được ánh xạ khi đọc và ghi khóa mới vào lần lưu tiếp theo.
++- Dữ liệu đặt sân, khách, đánh giá, giải đấu giữ định dạng và mã tham chiếu. Facility của lịch sử lấy từ sân đã đặt, không cho chuyển sân giữa các cơ sở.
++- Nếu trước đây đã tạo gộp nhiều cơ sở thì tất cả sân cũ vẫn thuộc cơ sở mặc định; không tự suy đoán và không tự chuyển lịch sử.
++- Khi tạo cơ sở, lưu bản sao ba file catalog (*.facility-create.bak) và ghi journal facility-create.pending trước khi ghi. Nếu gián đoạn, lần khởi động sau phục hồi và báo lỗi nếu thiếu backup; không tự xóa backup. Không sửa các file bằng tay khi ứng dụng chạy.
++- Không xóa cứng cơ sở; ngừng hoạt động chỉ khi không còn lượt đặt chưa hoàn thành hoặc giải đã duyệt trong tương lai. Khi mở lại, sân bảo trì vẫn bảo trì.
++
++## Kiểm thử
++`make test-multi-facility`: kiểm thử dữ liệu mẫu sao chép vào build/sandbox; chạy độc lập.
++`make test-facade`: kiểm thử API GUI, chọn cơ sở, thêm sân, giá, đặt sân và lọc lịch sử.
++`make test`: bộ hồi quy nghiệp vụ. `make test-ui-layout`: kiểm thử giao diện ImGui không cần màn hình.
++
++## Kiểm tra thủ công trên Windows
++1. Chủ sân đăng nhập; ghi nhận số sân cơ sở mặc định.
++2. Khởi tạo cơ sở A có sân 5 và 7, ca 60/90, khung giờ 08:00–20:00; cơ sở B có sân 11, giá khác và giờ khác.
++3. Đổi dropdown trong Sân bóng: danh sách, giờ, giá và trạng thái phải đổi cùng nhau. Thêm nhanh sân A không được xuất hiện ở B.
++4. Tổng quan: kiểm tra tổng số sân bằng tổng các cơ sở; chọn từng cơ sở kiểm tra doanh thu/lịch đặt tương ứng.
++5. Khách thuê: kiểm tra thẻ cơ sở, đặt sân, gợi ý, lịch sử, yêu cầu giải, đánh giá. Hai cơ sở cùng chủ phải tách biệt.
++6. Chủ sân: danh bạ chung và bộ lọc cơ sở, giải đấu theo cụm.
++7. Thử ngừng hoạt động khi có lịch đặt chưa hoàn thành (phải từ chối). Sau khi xử lý lịch, ngừng hoạt động và xác nhận khách không còn thấy cơ sở, dữ liệu lịch sử còn nguyên, sau đó mở lại.
++8. Đăng xuất/đăng nhập chủ khác và khởi động lại: kiểm tra phạm vi phân quyền và dữ liệu lưu bền.
++9. Mở EXE mới bằng nhấp đúp và Makefile, kiểm tra cùng dữ liệu gốc (theo patch runtime).
+diff --git a/include/GUI/App/Facade.h b/include/GUI/App/Facade.h
+index ffbfb6d..9eb22bf 100644
+--- a/include/GUI/App/Facade.h
++++ b/include/GUI/App/Facade.h
+@@ -51,6 +51,9 @@ struct SanBongInfo {
+     bool dangBaoTri = false; // true: bảo trì, false: sẵn sàng
+     std::string quyDinh;     // Quy định sử dụng sân
+     std::string hinhAnh;     // Đường dẫn ảnh sân bóng do chủ sân upload
++    std::string facilityId{};
++    std::string tenCoSo{};
++    bool coSoHoatDong = true;
+ };
+ // Cấu trúc dữ liệu Khung giờ
+ struct KhungGioInfo {
+@@ -73,6 +76,8 @@ struct DonDatSanInfo {
+     int giaTien = 0;
+     std::string trangThai;   // "Đã xác nhận", "Đã hoàn thành", "Đã hủy"
+     std::string gioBatDau;
++    std::string facilityId{};
++    std::string tenCoSo{};
+ };
+ // Cấu trúc dữ liệu Khách hàng
+ struct KhachHangInfo {
+@@ -156,13 +161,20 @@ public:
+         ReportDashboardMetrics& metrics,
+         LinkedList<ReportRevenueDay>& doanhThuTheoNgay,
+         LinkedList<ReportBookingRecord>& luotDatGanDay,
+-        std::string& error
++        std::string& error, const std::string& facilityId = ""
+     ) const;
++    std::vector<VenueFacilityRecord> getCoSoCuaChuSan() const;
++    std::string getCoSoDangChon() const;
++    bool chonCoSo(const std::string& id);
++    KetQua taoCumSan(VenueFacilityRecord facility, const int (&counts)[3],
++                     const long long (&rates)[3], const std::string& rules,
++                     std::vector<std::string>& outFields);
++    KetQua doiTrangThaiCoSo(bool active);
+     bool getDanhSachCoSo(LinkedList<VenueFacilityRecord>& facilities,
+                          std::string& error) const;
+     bool getGiaThapNhatCoSo(const std::string& ownerId, long long& giaVnd,
+                             std::string& error) const;
+-    bool getDanhSachSanTheoChuSan(const std::string& ownerId, int loaiSan,
++    bool getDanhSachSanTheoCoSo(const std::string& ownerId, int loaiSan,
+                                   bool gomSanKhongNhanDat,
+                                   LinkedList<VenueFieldRecord>& fields,
+                                   std::string& error) const;
+@@ -187,7 +199,7 @@ public:
+     // 4. QUẢN LÝ SÂN BÓNG (CRUD & WIZARD)
+     // ==========================================
+     std::vector<SanBongInfo> getDanhSachSanBong() const;
+-    std::vector<SanBongInfo> getDanhSachSanBongCuaChuSan() const;
++    std::vector<SanBongInfo> getDanhSachSanBongCuaChuSan(bool allFacilities = false) const;
+     SanBongInfo* getSanBong(const std::string& maSan);
+     KetQua taoNhieuSan(
+         int loaiSan,
+@@ -203,7 +215,7 @@ public:
+     // ==========================================
+     // 5. KHUNG GIỜ VÀ GIÁ THUÊ MA TRẬN
+     // ==========================================
+-    std::vector<KhungGioInfo> getDanhSachKhungGio() const;
++    std::vector<KhungGioInfo> getDanhSachKhungGio(int duration = 0) const;
+     KetQua sinhKhungGioTuDong(
+         const std::string& gioMo,
+         const std::string& gioDong,
+@@ -216,13 +228,13 @@ public:
+         int giaMoi,
+         bool apDungTatCaCungLoai
+     );
+-    std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> getTinhTrangSlotTheoNgay(const std::string& ngay);
++    std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> getTinhTrangSlotTheoNgay(const std::string& ngay, int duration = 0);
+     // ==========================================
+     // 6. QUẢN LÝ KHÁCH HÀNG & ĐÁNH GIÁ
+     // ==========================================
+     // LÝ DO CHỌN HashTable: Tra cứu khách hàng theo SĐT trong O(1) thời gian trung bình
+     std::vector<KhachHangInfo> getDanhSachKhachHang() const;
+-    std::vector<KhachHangInfo> getDanhSachKhachHangCuaChuSan() const;
++    std::vector<KhachHangInfo> getDanhSachKhachHangCuaChuSan(const std::string& facilityId = "") const;
+     KhachHangInfo* timKhachHangTheoSDT(const std::string& sdt);
+     // LÝ DO CHỌN LinkedList: Danh sách đánh giá mới nhất thêm vào đầu danh sách với O(1)
+     std::vector<DanhGiaInfo> getDanhSachDanhGia() const;
+@@ -232,8 +244,8 @@ public:
+     std::vector<DonDatSanInfo> getLichSuDatCuaKhach(const std::string& sdt) const;
+     std::vector<DanhGiaInfo> getDanhGiaCuaKhach(const std::string& sdt) const;
+     // LÝ DO CHỌN: Chi tiết khách trong màn hình chủ sân chỉ gồm dữ liệu ở sân của chủ đó.
+-    std::vector<DonDatSanInfo> getLichSuDatCuaKhachCuaChuSan(const std::string& sdt) const;
+-    std::vector<DanhGiaInfo> getDanhGiaCuaKhachCuaChuSan(const std::string& sdt) const;
++    std::vector<DonDatSanInfo> getLichSuDatCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId = "") const;
++    std::vector<DanhGiaInfo> getDanhGiaCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId = "") const;
+     // ==========================================
+     // 7. QUẢN LÝ GIẢI ĐẤU & SỰ KIỆN SÂN BÓNG
+     // ==========================================
+@@ -318,6 +330,7 @@ private:
+     std::string loiNapDuLieu_;
+     // Bộ nhớ quản lý sân bóng, khung giờ, bảng giá
+     std::vector<SanBongInfo> danhSachSan_;
++    std::vector<VenueFacilityRecord> facilitiesCache_;
+     std::vector<DonDatSanInfo> danhSachDonDat_;
+     // Bộ nhớ quản lý khách hàng và đánh giá
+     std::vector<KhachHangInfo> danhSachKhachHang_;
+diff --git a/include/GUI/App/Session.h b/include/GUI/App/Session.h
+index 1e35885..e4df78b 100644
+--- a/include/GUI/App/Session.h
++++ b/include/GUI/App/Session.h
+@@ -21,6 +21,8 @@ public:
+ 
+     // Thiết lập phiên đăng nhập mới
+     void login(std::shared_ptr<User> user, const std::string& role) {
++        if (!currentUser_ || !user || currentUser_->get_user_id() != user->get_user_id())
++            facilityId_.clear();
+         currentUser_ = user;
+         role_ = role;
+         loginTime_ = layThoiGianHienTai();
+@@ -30,9 +32,13 @@ public:
+     void logout() {
+         currentUser_.reset();
+         role_.clear();
++        facilityId_.clear();
+         loginTime_.clear();
+     }
+ 
++    const std::string& getFacilityId() const { return facilityId_; }
++    void setFacilityId(const std::string& id) { facilityId_ = id; }
++
+     // Kiểm tra trạng thái đã đăng nhập
+     bool isLoggedIn() const {
+         return currentUser_ != nullptr;
+@@ -96,6 +102,7 @@ private:
+ 
+     std::shared_ptr<User> currentUser_ = nullptr;
+     std::string role_;
++    std::string facilityId_;
+     std::string loginTime_;
+ };
+ 
+diff --git a/include/GUI/Screens/Owner/CreateFieldWizardScreen.h b/include/GUI/Screens/Owner/CreateFieldWizardScreen.h
+index ee5e71d..22e34a5 100644
+--- a/include/GUI/Screens/Owner/CreateFieldWizardScreen.h
++++ b/include/GUI/Screens/Owner/CreateFieldWizardScreen.h
+@@ -20,12 +20,11 @@ public:
+ 
+ private:
+     void renderProgressBar();
+-    void renderStep1LoaiSan();
++    void renderStep1CoSo();
+     void renderStep2SoLuong();
+-    void renderStep3QuyDinh();
++    void renderStep3GioVaGia();
+     void renderStep4XacNhan();
+     void renderNavigationButtons();
+-    void renderResultModal();
+ 
+     // ==========================================
+     // DỮ LIỆU VIEWMODEL
+@@ -33,21 +32,23 @@ private:
+     int currentStep_ = 1; // 1, 2, 3, 4
+ 
+     // Bước 1: Loại sân (5, 7, 11)
+-    int loaiSan_ = 5;
++    int counts_[3] = {1, 0, 0};
++    int rates_[3] = {200000, 300000, 500000};
++    std::string diaChi_, gioMo_ = "06:00", gioDong_ = "23:00";
++    bool cho60_ = true, cho90_ = true;
+ 
+     // Bước 2: Số lượng sân cần tạo
+-    int soLuong_ = 2;
++
+ 
+     // Bước 3: Quy định sử dụng sân
+     std::string quyDinh_;
+ 
+     // Bước 4: Thông tin chủ sân (điền sẵn từ Session)
+-    std::string tenChuSan_;
++
+     std::string sdtChuSan_;
+     std::string tenCoSo_;
+ 
+     // Kết quả sau khi tạo
+-    bool moPopupKetQua_ = false;
+     std::vector<std::string> danhSachMaSanVuaTao_;
+ 
+     std::function<void()> onHoanTatCallback_;
+diff --git a/include/GUI/Screens/Owner/DashboardScreen.h b/include/GUI/Screens/Owner/DashboardScreen.h
+index 05743b7..4b5a659 100644
+--- a/include/GUI/Screens/Owner/DashboardScreen.h
++++ b/include/GUI/Screens/Owner/DashboardScreen.h
+@@ -18,6 +18,8 @@ public:
+     void onExit() override;
+ 
+ private:
++    std::vector<VenueFacilityRecord> facilities_;
++    std::string facilityFilter_;
+     void renderStatCards();
+     void renderRevenueChart();
+     void renderUpcomingBookings();
+diff --git a/include/GUI/Screens/Owner/FieldManagementScreen.h b/include/GUI/Screens/Owner/FieldManagementScreen.h
+index ac022e9..c78a61a 100644
+--- a/include/GUI/Screens/Owner/FieldManagementScreen.h
++++ b/include/GUI/Screens/Owner/FieldManagementScreen.h
+@@ -41,6 +41,11 @@ private:
+     // ==========================================
+     // Tab a: Danh sách sân
+     std::vector<GUI::App::SanBongInfo> danhSachSan_;
++    std::vector<VenueFacilityRecord> facilities_;
++    std::string coSoChon_;
++    bool coSoActive_ = false;
++    bool cho60_ = true, cho90_ = true;
++    int viewDuration_ = 90;
+     std::vector<Widgets::TableColumn> tableColsSan_;
+     std::vector<Widgets::TableRow> tableRowsSan_;
+     Widgets::TableState tableStateSan_;
+diff --git a/include/GUI/Screens/Owner/GiaiScreen.h b/include/GUI/Screens/Owner/GiaiScreen.h
+index e55f1a4..95aba64 100644
+--- a/include/GUI/Screens/Owner/GiaiScreen.h
++++ b/include/GUI/Screens/Owner/GiaiScreen.h
+@@ -25,6 +25,8 @@ public:
+     void reloadViewModel();
+ 
+ private:
++    std::vector<VenueFacilityRecord> facilities_;
++    std::string facilityFilter_;
+     void renderTabDanhSachGiai();
+     void renderTabYeuCauChoDuyet();
+     void renderTabThemGiaiThuCong();
+diff --git a/include/GUI/Screens/Owner/KhachHangScreen.h b/include/GUI/Screens/Owner/KhachHangScreen.h
+index fa48604..be4814d 100644
+--- a/include/GUI/Screens/Owner/KhachHangScreen.h
++++ b/include/GUI/Screens/Owner/KhachHangScreen.h
+@@ -23,6 +23,8 @@ public:
+     void reloadViewModel();
+ 
+ private:
++    std::vector<VenueFacilityRecord> facilities_;
++    std::string facilityFilter_;
+     void renderTabDanhBa();
+     void renderTabDanhGia();
+ 
+diff --git a/include/GUI/Screens/Renter/DatSanScreen.h b/include/GUI/Screens/Renter/DatSanScreen.h
+index 586652e..27adfe1 100644
+--- a/include/GUI/Screens/Renter/DatSanScreen.h
++++ b/include/GUI/Screens/Renter/DatSanScreen.h
+@@ -47,7 +47,7 @@ private:
+     int loaiSanChon_ = 5;
+     int thoiLuongChon_ = 60;
+     std::string tuKhoaCoSo_;
+-    std::string ownerIdChon_;
++    std::string facilityIdChon_;
+     std::string tenCoSoChon_;
+     std::string diaChiCoSoChon_;
+     std::string ngayChon_;
+diff --git a/include/GUI/Widgets/FacilityPicker.h b/include/GUI/Widgets/FacilityPicker.h
+new file mode 100644
+index 0000000..6ef32cf
+--- /dev/null
++++ b/include/GUI/Widgets/FacilityPicker.h
+@@ -0,0 +1,34 @@
++#pragma once
++#include <imgui.h>
++#include <string>
++#include <vector>
++#include "Venue/VenueRecords.h"
++
++namespace Widgets {
++// LÝ DO CHỌN: dùng chung dropdown theo mã cơ sở, không đọc file trong render.
++inline bool FacilityPicker(const char* id, const std::vector<VenueFacilityRecord>& facilities,
++                           std::string& selected, bool allowAll = false) {
++    std::string preview = allowAll && selected.empty() ? u8"Tất cả cơ sở" : u8"Chọn cơ sở";
++    const auto label = [](const VenueFacilityRecord& f) {
++        return f.name + " (" + f.facilityKey() + ")" + (f.active ? "" : u8" - Ngừng hoạt động");
++    };
++    for (const auto& f : facilities) if (f.facilityKey() == selected) preview = label(f);
++    ImGui::TextUnformatted(u8"Cơ sở sân bóng");
++    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
++    bool changed = false;
++    if (ImGui::BeginCombo(id, preview.c_str())) {
++        if (allowAll && ImGui::Selectable(u8"Tất cả cơ sở", selected.empty())) {
++            selected.clear(); changed = true;
++        }
++        for (const auto& f : facilities) {
++            ImGui::PushID(f.facilityKey().c_str());
++            if (ImGui::Selectable(label(f).c_str(), selected == f.facilityKey())) {
++                selected = f.facilityKey(); changed = true;
++            }
++            ImGui::PopID();
++        }
++        ImGui::EndCombo();
++    }
++    return changed;
++}
++}
+diff --git a/include/Repository/ReportRepository.h b/include/Repository/ReportRepository.h
+index 4dc0d06..429dbf6 100644
+--- a/include/Repository/ReportRepository.h
++++ b/include/Repository/ReportRepository.h
+@@ -12,6 +12,7 @@ struct ReportFieldRecord {
+     long long hourlyRateVnd = 0;
+     bool underMaintenance = false;
+     std::string rules;
++    std::string facilityId{};
+ };
+ 
+ struct ReportBookingRecord {
+@@ -28,6 +29,7 @@ struct ReportBookingRecord {
+     long long amountVnd = 0;
+     std::string status;
+     std::string ownerUserId;
++    std::string facilityId{};
+ };
+ 
+ class VenueRepository;
+diff --git a/include/Repository/VenueRepository.h b/include/Repository/VenueRepository.h
+index 0f1e882..592ed02 100644
+--- a/include/Repository/VenueRepository.h
++++ b/include/Repository/VenueRepository.h
+@@ -33,6 +33,14 @@ public:
+ 
+     bool loadFacilities(LinkedList<VenueFacilityRecord>& records,
+                         std::string& error) const;
++    // LÝ DO CHỌN: nhật ký ghi nhiều file cho phép phục hồi khi ứng dụng tắt đột ngột.
++    bool recoverFacilityCreation(std::string& error) const;
++    bool commitFacilityCreation(const LinkedList<VenueFacilityRecord>& facilities,
++                                const LinkedList<VenueFieldRecord>& fields,
++                                const LinkedList<VenuePriceRecord>& prices, std::string& error) const;
++    bool ensureFacilityCatalog(const LinkedList<VenueFacilityRecord>& records, std::string& error) const;
++    bool saveFacilities(const LinkedList<VenueFacilityRecord>& records,
++                        std::string& error) const;
+     bool loadFields(LinkedList<VenueFieldRecord>& records,
+                     std::string& error) const;
+     bool saveFields(const LinkedList<VenueFieldRecord>& records,
+diff --git a/include/Service/ReportService.h b/include/Service/ReportService.h
+index cf43399..39be273 100644
+--- a/include/Service/ReportService.h
++++ b/include/Service/ReportService.h
+@@ -37,6 +37,6 @@ public:
+         ReportDashboardMetrics& metrics,
+         LinkedList<ReportRevenueDay>& revenueByDay,
+         LinkedList<ReportBookingRecord>& recentBookings,
+-        std::string& error
++        std::string& error, const std::string& facilityId = ""
+     ) const;
+ };
+diff --git a/include/Service/SuggestionService.h b/include/Service/SuggestionService.h
+index ab6062f..ee78b74 100644
+--- a/include/Service/SuggestionService.h
++++ b/include/Service/SuggestionService.h
+@@ -18,7 +18,7 @@ struct SlotSuggestion {
+ };
+ 
+ struct SuggestionRequest {
+-    std::string ownerId;
++    std::string facilityId;
+     std::string preferredFieldId;
+     int fieldSize = 5;
+     std::string date;
+diff --git a/include/Service/VenuePricingService.h b/include/Service/VenuePricingService.h
+index 9ff24cf..864c908 100644
+--- a/include/Service/VenuePricingService.h
++++ b/include/Service/VenuePricingService.h
+@@ -13,15 +13,15 @@ private:
+ public:
+     explicit VenuePricingService(const VenueRepository& repository);
+ 
+-    bool getMatrixPrice(const std::string& ownerId, int fieldSize,
++    bool getMatrixPrice(const std::string& facilityId, int fieldSize,
+                         int durationMinutes, const std::string& startTime,
+                         long long& outPrice, std::string& error) const;
+     bool getPriceMatrix(LinkedList<VenuePriceRecord>& prices,
+                         std::string& error) const;
+-    bool getLowestPrice(const std::string& ownerId, long long& priceVnd,
++    bool getLowestPrice(const std::string& facilityId, long long& priceVnd,
+                         std::string& error) const;
+     bool setFieldPrice(const std::string& requesterOwnerId, int fieldSize,
+                        int durationMinutes, const std::string& startTime,
+                        long long priceVnd, std::string& error,
+-                       bool allStarts = false) const;
++                       bool allStarts = false, const std::string& facilityId = "") const;
+ };
+diff --git a/include/Service/VenueRules.h b/include/Service/VenueRules.h
+index 3059d89..0f40735 100644
+--- a/include/Service/VenueRules.h
++++ b/include/Service/VenueRules.h
+@@ -12,7 +12,7 @@ bool isCancelled(const std::string& status);
+ bool isValidFieldSize(int size);
+ bool isValidDuration(int duration);
+ bool findPrice(const LinkedList<VenuePriceRecord>& prices,
+-               const std::string& ownerId,
++               const std::string& facilityId,
+                int fieldSize,
+                int duration,
+                const std::string& startTime,
+diff --git a/include/Service/VenueService.h b/include/Service/VenueService.h
+index ef99936..17c33bb 100644
+--- a/include/Service/VenueService.h
++++ b/include/Service/VenueService.h
+@@ -33,24 +33,24 @@ public:
+     explicit VenueService(const VenueRepository& repository);
+ 
+     bool initializeStorage(std::string& error) const;
+-    int getFacilitySlotDuration(const std::string& ownerId, std::string& error) const;
+-    bool getFacilitySlots(const std::string& ownerId,
++    int getFacilitySlotDuration(const std::string& facilityId, std::string& error) const;
++    bool getFacilitySlots(const std::string& facilityId,
+                           LinkedList<VenueSlotRecord>& outSlots,
+-                          std::string& error) const;
++                          std::string& error, int duration = 0) const;
+     bool getPriceMatrix(LinkedList<VenuePriceRecord>& prices,
+                         std::string& error) const;
+     bool loadFieldImages(LinkedList<VenueFieldImageRecord>& records,
+                          std::string& error) const;
+     bool saveFieldImages(const LinkedList<VenueFieldImageRecord>& records,
+                          std::string& error) const;
+-    bool getMatrixPrice(const std::string& ownerId, int fieldSize,
++    bool getMatrixPrice(const std::string& facilityId, int fieldSize,
+                         int durationMinutes, const std::string& startTime,
+                         long long& outPrice, std::string& error) const;
+     bool getFacilities(LinkedList<VenueFacilityRecord>& facilities,
+                        std::string& error) const;
+-    bool getLowestPrice(const std::string& ownerId, long long& priceVnd,
++    bool getLowestPrice(const std::string& facilityId, long long& priceVnd,
+                         std::string& error) const;
+-    bool getFields(const std::string& ownerId, int fieldSize,
++    bool getFields(const std::string& facilityId, int fieldSize,
+                    bool includeUnavailable,
+                    LinkedList<VenueFieldRecord>& fields,
+                    std::string& error) const;
+@@ -60,13 +60,22 @@ public:
+     bool setFieldPrice(const std::string& requesterOwnerId, int fieldSize,
+                        int durationMinutes, const std::string& startTime,
+                        long long priceVnd, std::string& error,
+-                       bool allStarts = false) const;
++                       bool allStarts = false, const std::string& facilityId = "") const;
+     bool updateFacilityHours(const std::string& requesterOwnerId,
+                              const std::string& openTime,
+                              const std::string& closeTime,
+                              bool allows60Minutes,
+                              bool allows90Minutes,
+-                             std::string& error) const;
++                             std::string& error, const std::string& facilityId = "") const;
++    bool createFacility(const std::string& requesterOwnerId, VenueFacilityRecord facility,
++                        const int (&counts)[3], const long long (&rates)[3],
++                        const std::string& rules, std::string& outFacilityId,
++                        LinkedList<std::string>& outFields, std::string& error) const;
++    bool setFacilityActive(const std::string& requesterOwnerId, const std::string& facilityId,
++                           bool active, std::string& error) const;
++    bool addFields(const std::string& requesterOwnerId, const std::string& facilityId,
++                   int size, int count, const std::string& rules,
++                   LinkedList<std::string>& outFields, std::string& error) const;
+     bool createField(const std::string& requesterOwnerId,
+                      const VenueFieldRecord& field,
+                      std::string& error) const;
+diff --git a/include/features/Field/Field.h b/include/features/Field/Field.h
+index 813a91e..c10a0a9 100644
+--- a/include/features/Field/Field.h
++++ b/include/features/Field/Field.h
+@@ -21,6 +21,7 @@ class Field {
+ private:
+     std::string field_id_;
+     std::string owner_user_id_;
++    std::string facility_id_;
+     std::string name_;
+     FieldSize size_;
+     long long base_hourly_rate_vnd_;
+@@ -34,10 +35,11 @@ public:
+           const std::string& name, FieldSize size, long long baseHourlyRateVnd,
+           const std::string& rules, const std::string& openTime,
+           const std::string& closeTime,
+-          FieldStatus status = FieldStatus::ACTIVE);
++          FieldStatus status = FieldStatus::ACTIVE, const std::string& facilityId = "");
+ 
+     const std::string& getFieldId() const;
+     const std::string& getOwnerUserId() const;
++    const std::string& getFacilityId() const;
+     const std::string& getName() const;
+     FieldSize getSize() const;
+     long long getBaseHourlyRateVnd() const;
+diff --git a/include/features/Venue/VenueRecords.h b/include/features/Venue/VenueRecords.h
+index 3bf821c..3d88c82 100644
+--- a/include/features/Venue/VenueRecords.h
++++ b/include/features/Venue/VenueRecords.h
+@@ -13,6 +13,10 @@ struct VenueFacilityRecord {
+     std::string closeTime;
+     bool allows60Minutes = true;
+     bool allows90Minutes = true;
++    // LÝ DO CHỌN: mã chủ cũ là khóa cơ sở mặc định; mã CS-* dành cho cơ sở mới.
++    std::string facilityId{};
++    bool active = true;
++    const std::string& facilityKey() const { return facilityId.empty() ? ownerId : facilityId; }
+ };
+ 
+ struct VenueFieldRecord {
+@@ -22,6 +26,8 @@ struct VenueFieldRecord {
+     int size = 5;
+     int status = 0;
+     std::string rules;
++    std::string facilityId{};
++    const std::string& facilityKey() const { return facilityId.empty() ? ownerId : facilityId; }
+ };
+ 
+ struct VenuePriceRecord {
+@@ -30,6 +36,8 @@ struct VenuePriceRecord {
+     int durationMinutes = 60;
+     std::string startTime;
+     long long priceVnd = 0;
++    std::string facilityId{};
++    const std::string& facilityKey() const { return facilityId.empty() ? ownerId : facilityId; }
+ };
+ 
+ struct VenueBookingRecord {
+diff --git a/src/GUI/App/Facade.cpp b/src/GUI/App/Facade.cpp
+index 8809442..80208e5 100644
+--- a/src/GUI/App/Facade.cpp
++++ b/src/GUI/App/Facade.cpp
+@@ -69,6 +69,11 @@ void Facade::refreshCache() {
+         return;
+     }
+ 
++    facilitiesCache_.clear();
++    LinkedList<VenueFacilityRecord> facilities;
++    if (venue_service_.getFacilities(facilities, err)) {
++        for (auto* n = facilities.get_head(); n; n = n->next) facilitiesCache_.push_back(n->data);
++    } else { report(u8"Không thể nạp cơ sở: " + err); return; }
+     std::map<std::tuple<std::string, int, int, std::string>, long long>
+         updatedPriceCache;
+     LinkedList<VenuePriceRecord> prices;
+@@ -76,7 +81,7 @@ void Facade::refreshCache() {
+         for (auto* node = prices.get_head(); node != nullptr; node = node->next) {
+             const VenuePriceRecord& price = node->data;
+             updatedPriceCache[std::make_tuple(
+-                price.ownerId, price.fieldSize, price.durationMinutes,
++                price.facilityKey(), price.fieldSize, price.durationMinutes,
+                 price.startTime
+             )] = price.priceVnd;
+         }
+@@ -95,9 +100,14 @@ void Facade::refreshCache() {
+     LinkedList<ReportFieldRecord> repFields;
+     if (report_service_.loadFieldRecords(repFields, err)) {
+         for (auto* n = repFields.get_head(); n; n = n->next) {
++            const auto it = std::find_if(facilitiesCache_.begin(), facilitiesCache_.end(), [&](const auto& f){
++                return f.facilityKey() == n->data.facilityId && f.ownerId == n->data.ownerUserId;
++            });
+             danhSachSan_.push_back({n->data.fieldId, n->data.ownerUserId, n->data.name,
+                                     n->data.size, static_cast<int>(n->data.hourlyRateVnd),
+-                                    n->data.underMaintenance, n->data.rules, getAnhSan(n->data.fieldId)});
++                                    n->data.underMaintenance, n->data.rules, getAnhSan(n->data.fieldId),
++                                    n->data.facilityId, it == facilitiesCache_.end() ? n->data.facilityId : it->name,
++                                    it != facilitiesCache_.end() && it->active});
+         }
+     } else {
+         report(u8"Không thể nạp danh sách sân: " + err);
+@@ -107,7 +117,12 @@ void Facade::refreshCache() {
+     LinkedList<ReportBookingRecord> repBookings;
+     if (report_service_.loadBookingRecords(repBookings, err)) {
+         for (auto* n = repBookings.get_head(); n; n = n->next) {
+-            danhSachDonDat_.push_back(toBookingInfo(n->data));
++            auto b = toBookingInfo(n->data);
++            b.facilityId = n->data.facilityId;
++            for (const auto& f : facilitiesCache_) if (f.facilityKey() == b.facilityId) {
++                b.tenCoSo = f.name; break;
++            }
++            danhSachDonDat_.push_back(b);
+         }
+     } else {
+         report(u8"Không thể nạp lịch sử đặt sân: " + err);
+diff --git a/src/GUI/App/FacadeCustomer.cpp b/src/GUI/App/FacadeCustomer.cpp
+index e4fd7cb..91e1d1c 100644
+--- a/src/GUI/App/FacadeCustomer.cpp
++++ b/src/GUI/App/FacadeCustomer.cpp
+@@ -6,6 +6,7 @@
+ #include <iostream>
+ #include <sstream>
+ #include "Core/DateTime.h"
++#include "Service/VenueRules.h"
+ #include "Core/HashTable.h"
+ #include "Field/Field.h"
+ #include "GUI/App/Session.h"
+@@ -17,13 +18,23 @@ using namespace detail;
+ 
+ std::vector<KhachHangInfo> Facade::getDanhSachKhachHang() const { return danhSachKhachHang_; }
+ 
+-std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan() const {
++std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan(const std::string& facilityId) const {
+     User* owner = Session::getInstance().getUser();
+     if (!owner || !owner->canManageVenue()) return {};
+-    std::unordered_map<std::string, bool> booked;
+-    for (const auto& b : danhSachDonDat_) if (b.ownerUserId == owner->get_user_id()) booked[b.customerId] = true;
++    std::unordered_map<std::string, KhachHangInfo> booked;
++    for (const auto& b : danhSachDonDat_) if (b.ownerUserId == owner->get_user_id() &&
++        (facilityId.empty() || b.facilityId == facilityId)) {
++        auto& stats = booked[b.customerId];
++        if (VenueRules::isCancelled(b.trangThai)) ++stats.soLanHuy;
++        else ++stats.soLanDat;
++    }
+     std::vector<KhachHangInfo> list;
+-    for (const auto& kh : danhSachKhachHang_) if (booked[kh.id]) list.push_back(kh);
++    for (auto kh : danhSachKhachHang_) {
++        const auto it = booked.find(kh.id);
++        if (it == booked.end()) continue;
++        kh.soLanDat = it->second.soLanDat; kh.soLanHuy = it->second.soLanHuy;
++        list.push_back(kh);
++    }
+     return list;
+ }
+ 
+@@ -57,7 +68,7 @@ float Facade::getDiemTrungBinhToanCoSo() const {
+ std::map<std::string, float> Facade::getDiemTrungBinhTungSan() const {
+     std::map<std::string, float> result;
+     HashTable<std::string, float> ratings;
+-    for (const auto& s : getDanhSachSanBongCuaChuSan()) result[s.maSan] = 0.0f;
++    for (const auto& s : getDanhSachSanBongCuaChuSan(true)) result[s.maSan] = 0.0f;
+     std::string err;
+     if (customer_service_.getAverageRatingsMap(ratings, err)) {
+         for (auto& item : result) {
+@@ -82,11 +93,11 @@ std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhach(const std::string& sdt)
+     return lichSu;
+ }
+ 
+-std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhachCuaChuSan(const std::string& sdt) const {
++std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId) const {
+     User* owner = Session::getInstance().getUser();
+     std::vector<DonDatSanInfo> history;
+     if (!owner) return history;
+-    for (const auto& b : getLichSuDatCuaKhach(sdt)) if (b.ownerUserId == owner->get_user_id()) history.push_back(b);
++    for (const auto& b : getLichSuDatCuaKhach(sdt)) if (b.ownerUserId == owner->get_user_id() && (facilityId.empty() || b.facilityId == facilityId)) history.push_back(b);
+     return history;
+ }
+ 
+@@ -106,13 +117,13 @@ std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhach(const std::string& sdt) cons
+     return list;
+ }
+ 
+-std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhachCuaChuSan(const std::string& sdt) const {
++std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId) const {
+     User* owner = Session::getInstance().getUser();
+     std::vector<DanhGiaInfo> list;
+     if (!owner) return list;
+     for (const auto& r : getDanhGiaCuaKhach(sdt)) {
+         for (const auto& s : danhSachSan_) {
+-            if (s.maSan == r.maSan && s.ownerUserId == owner->get_user_id()) { list.push_back(r); break; }
++            if (s.maSan == r.maSan && s.ownerUserId == owner->get_user_id() && (facilityId.empty() || s.facilityId == facilityId)) { list.push_back(r); break; }
+         }
+     }
+     return list;
+diff --git a/src/GUI/App/FacadeVenue.cpp b/src/GUI/App/FacadeVenue.cpp
+index b4c3569..59dd3d4 100644
+--- a/src/GUI/App/FacadeVenue.cpp
++++ b/src/GUI/App/FacadeVenue.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "GUI/App/Facade.h"
++#include "GUI/Widgets/Toast.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
+@@ -15,21 +16,73 @@ namespace GUI::App {
+ using namespace detail;
+ 
+ bool Facade::getBaoCaoDashboard(ReportDashboardMetrics& metrics, LinkedList<ReportRevenueDay>& doanhThuTheoNgay,
+-                                LinkedList<ReportBookingRecord>& luotDatGanDay, std::string& error) const {
++                                LinkedList<ReportBookingRecord>& luotDatGanDay, std::string& error, const std::string& facilityId) const {
+     User* user = Session::getInstance().getUser();
+-    if (!user || user->get_user_id().empty()) {
++    if (!user || !user->canManageVenue()) {
+         error = u8"Không xác định được chủ sân đang đăng nhập.";
+         return false;
+     }
++    if (!facilityId.empty()) {
++        const auto facilities = getCoSoCuaChuSan();
++        if (std::none_of(facilities.begin(), facilities.end(), [&](const auto& f){ return f.facilityKey() == facilityId; })) {
++            error = "Không có quyền xem báo cáo cơ sở."; return false;
++        }
++    }
+     return report_service_.buildOwnerDashboard(user->get_user_id(), metrics,
+-                                               doanhThuTheoNgay, luotDatGanDay, error);
++                                               doanhThuTheoNgay, luotDatGanDay, error, facilityId);
+ }
+ 
++std::vector<VenueFacilityRecord> Facade::getCoSoCuaChuSan() const {
++    std::vector<VenueFacilityRecord> result;
++    const auto* user = Session::getInstance().getUser();
++    if (user && user->canManageVenue())
++        for (const auto& f : facilitiesCache_) if (f.ownerId == user->get_user_id()) result.push_back(f);
++    return result;
++}
++std::string Facade::getCoSoDangChon() const {
++    const auto* owner = Session::getInstance().getUser();
++    if (!owner || !owner->canManageVenue()) return "";
++    const auto& id = Session::getInstance().getFacilityId();
++    for (const auto& f : facilitiesCache_) if (f.ownerId == owner->get_user_id() &&
++        (id.empty() || f.facilityKey() == id)) return f.facilityKey();
++    return ""; // Không âm thầm chuyển sang cơ sở khác khi khóa không hợp lệ.
++}
++bool Facade::chonCoSo(const std::string& id) {
++    for (const auto& f : getCoSoCuaChuSan()) if (f.facilityKey() == id) {
++        Session::getInstance().setFacilityId(id); return true;
++    }
++    return false;
++}
++KetQua Facade::taoCumSan(VenueFacilityRecord facility, const int (&counts)[3],
++                         const long long (&rates)[3], const std::string& rules,
++                         std::vector<std::string>& outFields) {
++    outFields.clear();
++    const auto* user = Session::getInstance().getUser();
++    if (!user || !user->canManageVenue()) return {false, "Cần đăng nhập bằng tài khoản chủ sân."};
++    LinkedList<std::string> ids;
++    std::string error, facilityId;
++    if (!venue_service_.createFacility(user->get_user_id(), facility, counts, rates, rules, facilityId, ids, error))
++        return {false, error};
++    for (auto* n = ids.get_head(); n; n = n->next) outFields.push_back(n->data);
++    refreshCache();
++    if (!chonCoSo(facilityId)) {
++        Widgets::ToastLoi("Đã lưu cơ sở nhưng không thể nạp lại dữ liệu; hãy khởi động lại.");
++        return {true, ""};
++    }
++    return {true, ""};
++}
++KetQua Facade::doiTrangThaiCoSo(bool active) {
++    const auto* user = Session::getInstance().getUser();
++    if (!user || !user->canManageVenue()) return {false, "Cần đăng nhập bằng tài khoản chủ sân."};
++    std::string error;
++    if (!venue_service_.setFacilityActive(user->get_user_id(), getCoSoDangChon(), active, error)) return {false,error};
++    refreshCache(); return {true,""};
++}
+ bool Facade::getDanhSachCoSo(LinkedList<VenueFacilityRecord>& f, std::string& err) const { return venue_service_.getFacilities(f, err); }
+ 
+ bool Facade::getGiaThapNhatCoSo(const std::string& ownerId, long long& giaVnd, std::string& err) const { return venue_service_.getLowestPrice(ownerId, giaVnd, err); }
+ 
+-bool Facade::getDanhSachSanTheoChuSan(const std::string& ownerId, int loaiSan, bool gomSanKhongNhanDat,
++bool Facade::getDanhSachSanTheoCoSo(const std::string& ownerId, int loaiSan, bool gomSanKhongNhanDat,
+                                      LinkedList<VenueFieldRecord>& fields, std::string& err) const { return venue_service_.getFields(ownerId, loaiSan, gomSanKhongNhanDat, fields, err); }
+ 
+ bool Facade::getKhungGioSan(const std::string& fieldId, const std::string& ngay, int thoiLuongPhut,
+@@ -69,17 +122,18 @@ bool Facade::capNhatGiaCoSo(int loaiSan, int thoiLuongPhut, const std::string& g
+         error = "Cần đăng nhập bằng tài khoản chủ sân để sửa bảng giá.";
+         return false;
+     }
+-    if (!venue_service_.setFieldPrice(user->get_user_id(), loaiSan, thoiLuongPhut, gioBatDau, giaVnd, error)) return false;
++    if (getCoSoDangChon().empty()) { error = "Chưa chọn cơ sở."; return false; }
++    if (!venue_service_.setFieldPrice(user->get_user_id(), loaiSan, thoiLuongPhut, gioBatDau, giaVnd, error, false, getCoSoDangChon())) return false;
+     refreshCache();
+     return true;
+ }
+ std::vector<SanBongInfo> Facade::getDanhSachSanBong() const { return danhSachSan_; }
+ 
+-std::vector<SanBongInfo> Facade::getDanhSachSanBongCuaChuSan() const {
++std::vector<SanBongInfo> Facade::getDanhSachSanBongCuaChuSan(bool allFacilities) const {
+     User* user = Session::getInstance().getUser();
+     std::vector<SanBongInfo> fields;
+     if (!user || !user->canManageVenue()) return fields;
+-    for (const auto& f : danhSachSan_) if (f.ownerUserId == user->get_user_id()) fields.push_back(f);
++    for (const auto& f : danhSachSan_) if (f.ownerUserId == user->get_user_id() && (allFacilities || f.facilityId == getCoSoDangChon())) fields.push_back(f);
+     return fields;
+ }
+ 
+@@ -99,7 +153,7 @@ KetQua Facade::taoNhieuSan(int loaiSan, int soLuong, const std::string& quyDinh,
+     if (!owner || !owner->canManageVenue()) return {false, u8"Vui lòng đăng nhập bằng tài khoản chủ sân trước khi tạo sân."};
+     LinkedList<std::string> ids;
+     std::string error;
+-    if (!field_service_.createMultipleFields(owner->get_user_id(), loaiSan, soLuong, quyDinh, ids, error)) {
++    if (!venue_service_.addFields(owner->get_user_id(), getCoSoDangChon(), loaiSan, soLuong, quyDinh, ids, error)) {
+         return {false, error};
+     }
+     for (auto* n = ids.get_head(); n; n = n->next) outMaSan.push_back(n->data);
+@@ -114,7 +168,7 @@ KetQua Facade::suaSanBong(const std::string& maSan, const std::string& tenSan, i
+     User* owner = Session::getInstance().getUser();
+     if (!owner) return {false, u8"Vui lòng đăng nhập lại."};
+ 
+-    VenueFieldRecord updated{maSan, owner->get_user_id(), tenSan, loaiSan, san->dangBaoTri ? 1 : 0, san->quyDinh};
++    VenueFieldRecord updated{maSan, owner->get_user_id(), tenSan, loaiSan, san->dangBaoTri ? 1 : 0, san->quyDinh, san->facilityId};
+     std::string error;
+     if (!field_service_.updateField(owner->get_user_id(), updated, error)) return {false, error};
+     refreshCache();
+@@ -194,13 +248,13 @@ std::string Facade::getAnhSan(const std::string& maSan) const {
+     return "";
+ }
+ 
+-std::vector<KhungGioInfo> Facade::getDanhSachKhungGio() const {
++std::vector<KhungGioInfo> Facade::getDanhSachKhungGio(int duration) const {
+     std::vector<KhungGioInfo> slots;
+     User* owner = Session::getInstance().getUser();
+     if (!owner || !owner->canManageVenue()) return slots;
+     LinkedList<VenueSlotRecord> vSlots;
+     std::string error;
+-    if (!venue_service_.getFacilitySlots(owner->get_user_id(), vSlots, error)) return slots;
++    if (!venue_service_.getFacilitySlots(getCoSoDangChon(), vSlots, error, duration)) return slots;
+     int idx = 1;
+     for (auto* n = vSlots.get_head(); n; n = n->next) {
+         char idBuf[16];
+@@ -215,8 +269,9 @@ KetQua Facade::sinhKhungGioTuDong(const std::string& gioMo, const std::string& g
+     User* owner = Session::getInstance().getUser();
+     if (!owner || !owner->canManageVenue()) return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giờ hoạt động."};
+     std::string error;
++    if (getCoSoDangChon().empty()) return {false, "Chưa chọn cơ sở."};
+     if (!venue_service_.updateFacilityHours(owner->get_user_id(), gioMo, gioDong,
+-                                           buocPhut == 60, buocPhut == 90, error)) {
++                                           buocPhut == 60 || buocPhut == 0, buocPhut == 90 || buocPhut == 0, error, getCoSoDangChon())) {
+         return {false, error};
+     }
+     refreshCache();
+@@ -228,7 +283,7 @@ int Facade::getGiaMaTran(const std::string& khungGioStr, int loaiSan) const {
+     if (!owner || !owner->canManageVenue()) return 0;
+     std::string start, end; int duration = 0;
+     if (!tachKhungGio(khungGioStr, start, end, duration)) return 0;
+-    const auto key = std::make_tuple(owner->get_user_id(), loaiSan, duration, start);
++    const auto key = std::make_tuple(getCoSoDangChon(), loaiSan, duration, start);
+     const auto price = giaMaTranCache_.find(key);
+     return price == giaMaTranCache_.end()
+         ? 0
+@@ -242,27 +297,28 @@ KetQua Facade::capNhatGiaMaTran(const std::string& khungGioStr, int loaiSan, int
+     User* owner = Session::getInstance().getUser();
+     if (!owner || !owner->canManageVenue()) return {false, u8"Cần đăng nhập bằng tài khoản chủ sân để sửa giá."};
+     std::string error;
+-    if (!venue_service_.setFieldPrice(owner->get_user_id(), loaiSan, duration, start, giaMoi, error, apDungTatCaCungLoai)) {
++    if (getCoSoDangChon().empty()) return {false, "Chưa chọn cơ sở."};
++    if (!venue_service_.setFieldPrice(owner->get_user_id(), loaiSan, duration, start, giaMoi, error, apDungTatCaCungLoai, getCoSoDangChon())) {
+         return {false, error};
+     }
+     refreshCache();
+     return {true, ""};
+ }
+ 
+-std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinhTrangSlotTheoNgay(const std::string& ngay) {
++std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinhTrangSlotTheoNgay(const std::string& ngay, int duration) {
+     std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> maTran;
+     User* owner = Session::getInstance().getUser();
+     if (!owner || !owner->canManageVenue()) return maTran;
+ 
+     std::string error;
+-    int dur = venue_service_.getFacilitySlotDuration(owner->get_user_id(), error);
++    int dur = duration == 0 ? venue_service_.getFacilitySlotDuration(getCoSoDangChon(), error) : duration;
+     if (dur == 0) return maTran;
+ 
+     LinkedList<VenueFieldRecord> fields;
+-    if (!venue_service_.getFields(owner->get_user_id(), 0, true, fields, error)) return maTran;
++    if (!venue_service_.getFields(getCoSoDangChon(), 0, true, fields, error)) return maTran;
+ 
+     LinkedList<VenueSlotRecord> baseSlots;
+-    if (!venue_service_.getFacilitySlots(owner->get_user_id(), baseSlots, error)) return maTran;
++    if (!venue_service_.getFacilitySlots(getCoSoDangChon(), baseSlots, error, dur)) return maTran;
+     for (auto* fn = fields.get_head(); fn; fn = fn->next) {
+         LinkedList<VenueSlotRecord> slots;
+         if (fn->data.status != 0) slots = baseSlots;
+diff --git a/src/GUI/Screens/Owner/CreateFieldWizardScreen.cpp b/src/GUI/Screens/Owner/CreateFieldWizardScreen.cpp
+index 6338f95..ebaf173 100644
+--- a/src/GUI/Screens/Owner/CreateFieldWizardScreen.cpp
++++ b/src/GUI/Screens/Owner/CreateFieldWizardScreen.cpp
+@@ -17,6 +17,7 @@
+ #include "GUI/Widgets/Layout.h"
+ #include "GUI/Widgets/StepIndicator.h"
+ #include "GUI/Widgets/Toast.h"
++#include "GUI/Widgets/TimePicker.h"
+ 
+ namespace GUI::Screens::Owner {
+ 
+@@ -25,9 +26,10 @@ CreateFieldWizardScreen::CreateFieldWizardScreen(std::function<void()> onHoanTat
+ 
+ void CreateFieldWizardScreen::onEnter() {
+     currentStep_ = 1;
+-    loaiSan_ = 5;
+-    soLuong_ = 2;
+-    moPopupKetQua_ = false;
++    counts_[0] = 1; counts_[1] = counts_[2] = 0;
++    rates_[0] = 200000; rates_[1] = 300000; rates_[2] = 500000;
++    diaChi_.clear(); gioMo_ = "06:00"; gioDong_ = "23:00";
++    cho60_ = cho90_ = true;
+     danhSachMaSanVuaTao_.clear();
+ 
+     quyDinh_ = u8"1. Vui lòng mang giày thể thao chuyên dụng (đế cao su TF hoặc IC).\n"
+@@ -36,11 +38,8 @@ void CreateFieldWizardScreen::onEnter() {
+                u8"4. Giữ gìn vệ sinh chung và bảo quản trang thiết bị bóng, lưới.";
+ 
+     User* user = GUI::App::Session::getInstance().getUser();
+-    auto owner = dynamic_cast<::Owner*>(user);
+-
+-    tenChuSan_ = user ? user->get_name() : u8"Nguyễn Văn Chủ";
+-    sdtChuSan_ = user ? user->get_phone_number() : "0901234567";
+-    tenCoSo_   = owner ? owner->get_field_name() : u8"Cụm sân Sao Vàng";
++    sdtChuSan_ = user ? user->get_phone_number() : "";
++    tenCoSo_.clear();
+ }
+ 
+ void CreateFieldWizardScreen::onExit() {
+@@ -56,13 +55,13 @@ void CreateFieldWizardScreen::render() {
+ 
+         switch (currentStep_) {
+             case 1:
+-                renderStep1LoaiSan();
++                renderStep1CoSo();
+                 break;
+             case 2:
+                 renderStep2SoLuong();
+                 break;
+             case 3:
+-                renderStep3QuyDinh();
++                renderStep3GioVaGia();
+                 break;
+             case 4:
+                 renderStep4XacNhan();
+@@ -79,199 +78,62 @@ void CreateFieldWizardScreen::render() {
+     });
+     Widgets::EndNoiDungHep();
+ 
+-    renderResultModal();
+ }
+ 
+ void CreateFieldWizardScreen::renderProgressBar() {
+     Widgets::ThanhCacBuoc(
+-        {u8"Loại sân", u8"Số lượng", u8"Quy định", u8"Xác nhận"},
++        {u8"Cơ sở", u8"Số lượng sân", u8"Giờ và giá", u8"Xác nhận"},
+         currentStep_);
+ }
+ 
+-void CreateFieldWizardScreen::renderStep1LoaiSan() {
+-    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
+-    if (GUI::Theme::getFonts().heading) ImGui::PushFont(GUI::Theme::getFonts().heading);
+-    ImGui::TextUnformatted(u8"Chọn loại sân bóng");
+-    if (GUI::Theme::getFonts().heading) ImGui::PopFont();
+-    ImGui::TextUnformatted(u8"Lựa chọn loại sân phù hợp với cơ sở của bạn.");
+-    ImGui::PopStyleColor();
+-    ImGui::Spacing();
+-
+-    float availW = ImGui::GetContentRegionAvail().x;
+-    float cardSpacing = 16.0f;
+-    const int cols = availW >= 960.0f ? 3 : (availW >= 620.0f ? 2 : 1);
+-    float cardW = (availW - cardSpacing * (cols - 1)) / cols;
+-    const float cardH = cols == 3 ? 320.0f : 250.0f;
+-    const float artH = cols == 3 ? 136.0f : 90.0f;
+-    float startX = ImGui::GetCursorPosX();
+-    float startY = ImGui::GetCursorPosY();
+-
+-    auto veTheLoai = [this, cardW, cardH, artH](int loai, const char* tieuDe, const char* kichThuoc, const char* co, const char* giaDeXuat) {
+-        bool isSelected = (loaiSan_ == loai);
+-
+-        ImVec2 p0 = ImGui::GetCursorScreenPos();
+-        ImVec2 p1 = ImVec2(p0.x + cardW, p0.y + cardH);
+-        ImDrawList* dl = ImGui::GetWindowDrawList();
+-
+-        // Nền thẻ & Viền chuẩn Design System
+-        ImU32 bgCol = isSelected
+-            ? GUI::Theme::Colors::toU32(GUI::Theme::Colors::PrimaryLight)
+-            : GUI::Theme::Colors::toU32(GUI::Theme::Colors::Surface);
+-        ImU32 borderCol = isSelected
+-            ? GUI::Theme::Colors::toU32(GUI::Theme::Colors::Primary)
+-            : GUI::Theme::Colors::toU32(GUI::Theme::Colors::Border);
+-
+-        dl->AddRectFilled(p0, p1, bgCol, 8.0f);
+-        dl->AddRect(p0, p1, borderCol, 8.0f, 0, isSelected ? 2.0f : 1.0f);
+-
+-        // Nút radio tròn ở góc trên phải
+-        ImVec2 radioCenter(p1.x - 20.0f, p0.y + artH + 45.0f);
+-        dl->AddCircle(radioCenter, 8.0f, borderCol, 0, 1.5f);
+-        if (isSelected) {
+-            dl->AddCircleFilled(radioCenter, 4.5f, GUI::Theme::Colors::toU32(GUI::Theme::Colors::Primary));
+-        }
+-
+-        std::string btnId = "##btn_loai_" + std::to_string(loai);
+-        ImGui::SetCursorScreenPos(p0);
+-        if (ImGui::InvisibleButton(btnId.c_str(), ImVec2(cardW, cardH))) {
+-            loaiSan_ = loai;
+-        }
+-
+-        // Pitch illustration: vector only, no assets or dependencies.
+-        const ImVec2 a(p0.x + 16, p0.y + 16), b(p1.x - 16, p0.y + 16 + artH);
+-        dl->AddRectFilled(a,b,IM_COL32(21,105,70,255),6);
+-        const ImVec2 l(a.x+10,a.y+9), r(b.x-10,b.y-9);
+-        const ImU32 white = IM_COL32(210,240,220,255);
+-        dl->AddRect(l,r,white,2);
+-        const float mid=(l.x+r.x)*.5f, cy=(l.y+r.y)*.5f;
+-        dl->AddLine(ImVec2(mid,l.y),ImVec2(mid,r.y),white,1.5f);
+-        dl->AddCircle(ImVec2(mid,cy),17,white,24,1.5f);
+-        dl->AddRect(ImVec2(l.x,cy-19),ImVec2(l.x+30,cy+19),white);
+-        dl->AddRect(ImVec2(r.x-30,cy-19),ImVec2(r.x,cy+19),white);
+-        // Nội dung trong thẻ
+-        ImGui::SetCursorScreenPos(ImVec2(p0.x + 16.0f, p0.y + artH + 32.0f));
+-        ImGui::BeginGroup();
+-
+-        if (GUI::Theme::getFonts().title) ImGui::PushFont(GUI::Theme::getFonts().title);
+-        ImGui::PushStyleColor(ImGuiCol_Text, isSelected ? GUI::Theme::Colors::Primary : GUI::Theme::Colors::TextPrimary);
+-        ImGui::TextUnformatted(tieuDe);
+-        ImGui::PopStyleColor();
+-        if (GUI::Theme::getFonts().title) ImGui::PopFont();
+-
+-        ImGui::Spacing();
+-        if (GUI::Theme::getFonts().small) ImGui::PushFont(GUI::Theme::getFonts().small);
+-        ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
+-        ImGui::Text(u8"Kích thước: %s", kichThuoc);
+-        ImGui::Text(u8"Mặt sân: %s", co);
+-        ImGui::Text(u8"Giá tham khảo: %s", giaDeXuat);
+-        ImGui::PopStyleColor();
+-        if (GUI::Theme::getFonts().small) ImGui::PopFont();
+-
+-        ImGui::EndGroup();
+-
+-        ImGui::SetCursorScreenPos(ImVec2(p1.x, p0.y));
+-    };
+-
+-    // LÝ DO CHỌN: Cố định cùng tọa độ Y để các thẻ không bị đẩy lệch bởi nội dung từng thẻ.
+-    const int loaiSan[] = {5, 7, 11};
+-    const char* tieuDe[] = {u8"Sân 5 người (Mini)", u8"Sân 7 người (Trung)", u8"Sân 11 người (Lớn)"};
+-    const char* kichThuoc[] = {u8"20m x 40m", u8"30m x 50m", u8"60m x 100m"};
+-    const char* matSan[] = {u8"Cỏ nhân tạo 50mm", u8"Khuôn viên ngoài trời", u8"Mặt cỏ thi đấu"};
+-    const char* giaDeXuat[] = {u8"200k - 350k/h", u8"350k - 550k/h", u8"700k - 1.2tr/h"};
+-    for (int i = 0; i < 3; ++i) {
+-        ImGui::SetCursorPos(ImVec2(startX + (i % cols) * (cardW + cardSpacing), startY + (i / cols) * (cardH + cardSpacing)));
+-        veTheLoai(loaiSan[i], tieuDe[i], kichThuoc[i], matSan[i], giaDeXuat[i]);
+-    }
+-
+-    ImGui::SetCursorPos(ImVec2(startX, startY + ((3 + cols - 1) / cols) * (cardH + cardSpacing)));
+-    ImGui::Dummy(ImVec2(1.0f, 1.0f));
++void CreateFieldWizardScreen::renderStep1CoSo() {
++    ImGui::TextUnformatted(u8"Thông tin cụm sân mới");
++    Widgets::InputText(u8"Tên cơ sở:", "wz_facility_name", tenCoSo_);
++    Widgets::InputText(u8"Địa chỉ:", "wz_facility_address", diaChi_);
++    Widgets::InputPhone(u8"Số điện thoại liên hệ:", "wz_facility_phone", sdtChuSan_);
++    ImGui::TextWrapped(u8"Cơ sở mới có danh sách sân, giờ hoạt động và bảng giá riêng.");
+ }
+ 
+ void CreateFieldWizardScreen::renderStep2SoLuong() {
+-    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
+-    ImGui::Text(u8"Số lượng sân bóng loại %d người bạn muốn tạo thêm:", loaiSan_);
+-    ImGui::PopStyleColor();
+-    ImGui::Spacing();
+-
+-    // Hàng nút điều chỉnh số lượng [-] [ X ] [+]
+-    float startX = ImGui::GetCursorPosX() + 40.0f;
+-    ImGui::SetCursorPosX(startX);
+-
+-    if (Widgets::NutPhu("-##giam_sl", ImVec2(48.0f, 44.0f))) {
+-        if (soLuong_ > 1) {
+-            soLuong_--;
+-        }
+-    }
+-
+-    ImGui::SameLine();
+-    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::GrassGreen);
+-    std::string slStr = "  " + std::to_string(soLuong_) + u8" Sân  ";
+-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 8.0f);
+-    ImGui::TextUnformatted(slStr.c_str());
+-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 8.0f);
+-    ImGui::PopStyleColor();
+-
+-    ImGui::SameLine();
+-    if (Widgets::NutPhu("+##tang_sl", ImVec2(48.0f, 44.0f))) {
+-        if (soLuong_ < 10) {
+-            soLuong_++;
+-        }
++    ImGui::TextUnformatted(u8"Số lượng sân theo từng loại (0–100)");
++    static const char* labels[] = {u8"Sân 5 người", u8"Sân 7 người", u8"Sân 11 người"};
++    for (int i = 0; i < 3; ++i) {
++        ImGui::PushID(i);
++        ImGui::SetNextItemWidth(180.0f);
++        ImGui::InputInt(labels[i], &counts_[i], 1, 5);
++        counts_[i] = std::clamp(counts_[i], 0, 100);
++        ImGui::PopID();
+     }
+-
+-    ImGui::Spacing();
+-    ImGui::Spacing();
+-
+-    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
+-    ImGui::TextWrapped(u8"Hệ thống sẽ tự động sinh mã số định danh liên tiếp bắt đầu bằng tiền tố 'S%d-xx' (ví dụ: S%d-01, S%d-02...) để đảm bảo tính duy nhất.", loaiSan_, loaiSan_, loaiSan_);
+-    ImGui::PopStyleColor();
++    ImGui::Text(u8"Tổng số sân: %d", counts_[0] + counts_[1] + counts_[2]);
+ }
+ 
+-void CreateFieldWizardScreen::renderStep3QuyDinh() {
+-    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
+-    ImGui::TextUnformatted(u8"Quy định sử dụng cụm sân bóng (cho phép chỉnh sửa tự do):");
+-    ImGui::PopStyleColor();
++void CreateFieldWizardScreen::renderStep3GioVaGia() {
++    Widgets::TimePicker(u8"Giờ mở cửa:", "wz_open", gioMo_);
++    Widgets::TimePicker(u8"Giờ đóng cửa:", "wz_close", gioDong_);
++    ImGui::Checkbox(u8"Cho thuê ca 60 phút", &cho60_);
++    ImGui::Checkbox(u8"Cho thuê ca 90 phút", &cho90_);
+     ImGui::Spacing();
+-
+-    char quyDinhBuf[1024];
+-    std::memset(quyDinhBuf, 0, sizeof(quyDinhBuf));
+-    std::strncpy(quyDinhBuf, quyDinh_.c_str(), sizeof(quyDinhBuf) - 1);
+-
+-    ImGui::PushStyleColor(ImGuiCol_FrameBg, GUI::Theme::Colors::WhiteCard);
+-    ImGui::PushStyleColor(ImGuiCol_Border, GUI::Theme::Colors::InputBorder);
+-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.5f);
+-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+-
+-    if (ImGui::InputTextMultiline("##quy_dinh_multiline", quyDinhBuf, sizeof(quyDinhBuf), ImVec2(std::max(100.0f, ImGui::GetContentRegionAvail().x), 260.0f))) {
+-        quyDinh_ = quyDinhBuf;
++    ImGui::TextUnformatted(u8"Giá khởi tạo theo giờ (VNĐ), có thể chỉnh riêng sau khi tạo");
++    static const char* labels[] = {u8"Sân 5 người", u8"Sân 7 người", u8"Sân 11 người"};
++    for (int i = 0; i < 3; ++i) {
++        ImGui::PushID(i);
++        ImGui::SetNextItemWidth(240.0f);
++        ImGui::InputInt(labels[i], &rates_[i], 10000, 50000);
++        ImGui::PopID();
+     }
+-
+-    ImGui::PopStyleVar(2);
+-    ImGui::PopStyleColor(2);
+ }
+ 
+ void CreateFieldWizardScreen::renderStep4XacNhan() {
+-    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
+-    ImGui::TextUnformatted(u8"Xác nhận tóm tắt thông tin trước khi khởi tạo:");
+-    ImGui::PopStyleColor();
+-    ImGui::Spacing();
+-
+-    // 1. Tóm tắt thông số sân
+-    ImGui::Text(u8"• Loại sân bóng: Sân %d người", loaiSan_);
+-    ImGui::Text(u8"• Số lượng sân mới tạo: %d sân", soLuong_);
+-    ImGui::Text(u8"• Tiền tố mã sân dự kiến: S%d-xx", loaiSan_);
+-    ImGui::Spacing();
+-    ImGui::Separator();
+-    ImGui::Spacing();
+-
+-    // 2. Thông tin chủ sân (cho phép kiểm tra & sửa nhanh)
+-    ImGui::TextUnformatted(u8"Thông tin chủ sân & cơ sở quản lý (có thể điều chỉnh):");
+-    ImGui::Spacing();
+-
+-    Widgets::InputText(u8"Họ tên chủ sân:", "wz_owner_name", tenChuSan_);
+-    ImGui::Spacing();
+-    Widgets::InputPhone(u8"Số điện thoại liên hệ:", "wz_owner_phone", sdtChuSan_);
+-    ImGui::Spacing();
+-    Widgets::InputText(u8"Tên cơ sở sân bóng:", "wz_facility_name", tenCoSo_);
++    ImGui::TextWrapped(u8"Cơ sở: %s", tenCoSo_.c_str());
++    ImGui::TextWrapped(u8"Địa chỉ: %s", diaChi_.c_str());
++    ImGui::Text(u8"Liên hệ: %s", sdtChuSan_.c_str());
++    ImGui::Text(u8"Sân 5: %d | Sân 7: %d | Sân 11: %d", counts_[0], counts_[1], counts_[2]);
++    ImGui::Text(u8"Giờ hoạt động: %s – %s", gioMo_.c_str(), gioDong_.c_str());
++    ImGui::TextUnformatted(u8"Quy định sử dụng chung cho các sân mới:");
++    char buf[2048] = {};
++    std::strncpy(buf, quyDinh_.c_str(), sizeof(buf)-1);
++    if (ImGui::InputTextMultiline("##rules", buf, sizeof(buf),
++            ImVec2(std::max(100.0f, ImGui::GetContentRegionAvail().x), 150.0f))) quyDinh_ = buf;
+ }
+ 
+ void CreateFieldWizardScreen::renderNavigationButtons() {
+@@ -312,11 +174,15 @@ void CreateFieldWizardScreen::renderNavigationButtons() {
+             currentStep_++;
+         }
+     } else {
+-        if (Widgets::NutChinh(u8"Xác nhận tạo sân", ImVec2(confirmW, kChieuCaoNut))) {
+-            auto kq = GUI::App::Facade::getInstance().taoNhieuSan(loaiSan_, soLuong_, quyDinh_, danhSachMaSanVuaTao_);
++        if (Widgets::NutChinh(u8"Tạo cụm sân", ImVec2(confirmW, kChieuCaoNut))) {
++            VenueFacilityRecord f;
++            f.name = tenCoSo_; f.address = diaChi_; f.phone = sdtChuSan_;
++            f.openTime = gioMo_; f.closeTime = gioDong_; f.allows60Minutes = cho60_; f.allows90Minutes = cho90_;
++            const long long rates[] = {rates_[0], rates_[1], rates_[2]};
++            auto kq = GUI::App::Facade::getInstance().taoCumSan(f, counts_, rates, quyDinh_, danhSachMaSanVuaTao_);
+             if (kq.ok) {
+-                moPopupKetQua_ = true;
+-                Widgets::MoModalXacNhan(u8"Kết quả khởi tạo sân bóng");
++                Widgets::ToastThanhCong(u8"Đã tạo cụm sân mới.");
++                if (onHoanTatCallback_) onHoanTatCallback_();
+             } else {
+                 // Trước đây lỗi bị bỏ qua im lặng, người dùng bấm xong không thấy gì.
+                 Widgets::ToastLoi(kq.loi.empty() ? u8"Không thể tạo sân bóng." : kq.loi);
+@@ -325,24 +191,4 @@ void CreateFieldWizardScreen::renderNavigationButtons() {
+     }
+ }
+ 
+-void CreateFieldWizardScreen::renderResultModal() {
+-    if (!moPopupKetQua_) {
+-        return;
+-    }
+-
+-    Widgets::ModalXacNhan(
+-        u8"Kết quả khởi tạo sân bóng",
+-        u8"Chúc mừng! Các sân bóng mới đã được tự động sinh mã định danh và lưu vào hệ thống thành công.",
+-        [this]() {
+-            moPopupKetQua_ = false;
+-            if (onHoanTatCallback_) {
+-                onHoanTatCallback_();
+-            }
+-        },
+-        u8"Xem danh sách sân",
+-        u8"Đóng",
+-        false
+-    );
+-}
+-
+ }  // namespace GUI::Screens::Owner
+diff --git a/src/GUI/Screens/Owner/DashboardScreen.cpp b/src/GUI/Screens/Owner/DashboardScreen.cpp
+index 9c622a5..a5fbcb9 100644
+--- a/src/GUI/Screens/Owner/DashboardScreen.cpp
++++ b/src/GUI/Screens/Owner/DashboardScreen.cpp
+@@ -7,6 +7,7 @@
+ #include <iomanip>
+ #include <sstream>
+ #include <imgui.h>
++#include "GUI/Widgets/FacilityPicker.h"
+ 
+ #include "GUI/Theme/Fonts.h"
+ #include "GUI/Theme/Theme.h"
+@@ -21,6 +22,7 @@ using GUI::App::ViewFormat::nhomNghin;
+ 
+ void DashboardScreen::onEnter() {
+     auto& facade = GUI::App::Facade::getInstance();
++    facilities_ = facade.getCoSoCuaChuSan();
+     metrics_ = {};
+     loiBaoCao_.clear();
+     doanhThu7Ngay_.clear();
+@@ -29,7 +31,7 @@ void DashboardScreen::onEnter() {
+         metrics_,
+         doanhThu7Ngay_,
+         luotDatGanDay_,
+-        loiBaoCao_
++        loiBaoCao_, facilityFilter_
+     );
+ }
+ 
+@@ -37,6 +39,7 @@ void DashboardScreen::onExit() {
+ }
+ 
+ void DashboardScreen::render() {
++    if (Widgets::FacilityPicker("##dashboard_facility", facilities_, facilityFilter_, true)) onEnter();
+     if (ImGui::Button(u8"Làm mới dữ liệu")) {
+         GUI::App::Facade::getInstance().refreshCache();
+         onEnter();
+@@ -50,7 +53,7 @@ void DashboardScreen::render() {
+         return; // Do not present unavailable metrics as zero.
+     }
+     renderStatCards();
+-    Widgets::Card("owner_attention", u8"Cần xử lý", []() {
++    Widgets::Card("owner_attention", u8"Cần xử lý (tất cả cơ sở)", []() {
+         const int pending = GUI::App::Facade::getInstance().getSoLuongYeuCauChoDuyet();
+         if (pending > 0) {
+             Widgets::BadgeBaoTri(u8"Chờ duyệt"); ImGui::SameLine();
+diff --git a/src/GUI/Screens/Owner/FieldManagementScreen.cpp b/src/GUI/Screens/Owner/FieldManagementScreen.cpp
+index b352b90..25d8f10 100644
+--- a/src/GUI/Screens/Owner/FieldManagementScreen.cpp
++++ b/src/GUI/Screens/Owner/FieldManagementScreen.cpp
+@@ -16,6 +16,7 @@
+ #include "GUI/Widgets/Modal.h"
+ #include "GUI/Widgets/TimePicker.h"
+ #include "GUI/Widgets/Toast.h"
++#include "GUI/Widgets/FacilityPicker.h"
+ 
+ namespace GUI::Screens::Owner {
+ 
+@@ -46,22 +47,15 @@ void FieldManagementScreen::reloadViewModel() {
+     auto& facade = GUI::App::Facade::getInstance();
+     giaChoLuu_.clear();
+     loiGiaThue_.clear();
+-    User* owner = GUI::App::Session::getInstance().getUser();
+-    LinkedList<VenueFacilityRecord> facilities;
+-    std::string facilityError;
+-    if (owner != nullptr &&
+-        facade.getDanhSachCoSo(facilities, facilityError)) {
+-        for (auto* node = facilities.get_head(); node != nullptr;
+-             node = node->next) {
+-            if (node->data.ownerId == owner->get_user_id()) {
+-                gioMoCua_ = node->data.openTime;
+-                gioDongCua_ = node->data.closeTime;
+-                buocThoiLuongIdx_ =
+-                    node->data.allows60Minutes &&
+-                    !node->data.allows90Minutes ? 0 : 1;
+-                break;
+-            }
+-        }
++    facilities_ = facade.getCoSoCuaChuSan();
++    coSoChon_ = facade.getCoSoDangChon();
++    coSoActive_ = false;
++    for (const auto& f : facilities_) if (f.facilityKey() == coSoChon_) {
++        gioMoCua_ = f.openTime; gioDongCua_ = f.closeTime; coSoActive_ = f.active;
++        cho60_ = f.allows60Minutes; cho90_ = f.allows90Minutes;
++        if ((viewDuration_ == 60 && !cho60_) || (viewDuration_ == 90 && !cho90_))
++            viewDuration_ = cho90_ ? 90 : 60;
++        break;
+     }
+ 
+     // 1. Nạp danh sách sân
+@@ -85,17 +79,43 @@ void FieldManagementScreen::reloadViewModel() {
+     }
+ 
+     // 2. Nạp danh sách khung giờ
+-    danhSachKhungGio_ = facade.getDanhSachKhungGio();
++    danhSachKhungGio_ = facade.getDanhSachKhungGio(viewDuration_);
+     dsKhungGioSlot_.clear();
+     for (const auto& kg : danhSachKhungGio_) {
+         dsKhungGioSlot_.push_back(kg.batDau + " - " + kg.ketThuc);
+     }
+ 
+     // 3. Nạp tình trạng Slot theo ngày
+-    maTranSlot_ = facade.getTinhTrangSlotTheoNgay(ngayXemSlot_);
++    maTranSlot_ = facade.getTinhTrangSlotTheoNgay(ngayXemSlot_, viewDuration_);
+ }
+ 
+ void FieldManagementScreen::render() {
++    auto& facade = GUI::App::Facade::getInstance();
++    if (Widgets::FacilityPicker("##owner_facility", facilities_, coSoChon_)) {
++        if (facade.chonCoSo(coSoChon_)) {
++            maSanDangSua_.clear(); maSanCanXoa_.clear(); maSanUploadAnh_.clear(); bookingToComplete_.clear();
++            reloadViewModel();
++        }
++    }
++    if (Widgets::NutChinh(u8"+ Khởi tạo cụm sân mới", ImVec2(220, 34)) && onChuyenSangWizardCallback_)
++        { onChuyenSangWizardCallback_(); return; }
++    if (coSoChon_.empty()) { ImGui::TextUnformatted(u8"Chưa có cơ sở để quản lý."); return; }
++    if (ImGui::GetContentRegionAvail().x >= 420.0f) ImGui::SameLine();
++    if (Widgets::NutPhu(coSoActive_ ? u8"Ngừng hoạt động" : u8"Mở lại cơ sở", ImVec2(180, 34)))
++        Widgets::MoModalXacNhan(u8"Xác nhận trạng thái cơ sở");
++    Widgets::ModalXacNhan(u8"Xác nhận trạng thái cơ sở",
++        coSoActive_ ? u8"Ngừng nhận lượt đặt mới, giữ nguyên toàn bộ lịch sử?" : u8"Cho phép cơ sở nhận lượt đặt mới?",
++        [this]() { auto result = GUI::App::Facade::getInstance().doiTrangThaiCoSo(!coSoActive_);
++                   if (result.ok) reloadViewModel(); else Widgets::ToastLoi(result.loi); },
++        u8"Xác nhận", u8"Hủy", false);
++    if (!coSoActive_) ImGui::TextWrapped(u8"Cơ sở đang ngừng hoạt động; không nhận đặt sân mới.");
++    if (cho60_ && cho90_) {
++        const bool a = ImGui::RadioButton(u8"Xem ca 60 phút", viewDuration_ == 60);
++        ImGui::SameLine();
++        const bool b = ImGui::RadioButton(u8"Xem ca 90 phút", viewDuration_ == 90);
++        if (a || b) { viewDuration_ = a ? 60 : 90; reloadViewModel(); }
++    }
++    ImGui::Spacing();
+     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS không cần ép màu chữ WhiteCard,
+     // sử dụng TextPrimary trên nền Surface trắng và chỉ báo TabSelectedOverline xanh lá thương hiệu.
+     if (ImGui::BeginTabBar("##FieldManagementTabBar", ImGuiTabBarFlags_None)) {
+@@ -131,12 +151,14 @@ void FieldManagementScreen::render() {
+ 
+ void FieldManagementScreen::renderTabDanhSachSan() {
+     Widgets::Card("card_tab_field_list", u8"Danh sách sân bóng trong cơ sở", [this]() {
++        ImGui::BeginDisabled(!coSoActive_);
+         if (Widgets::NutChinh(u8"+ Thêm nhanh sân mới", ImVec2(220.0f, 36.0f))) {
+             loaiSanThemNhanh_ = 5;
+             soLuongSanThemNhanh_ = 1;
+             loiThemNhanh_.clear();
+             Widgets::MoModalXacNhan(u8"Thêm nhanh sân bóng");
+         }
++        ImGui::EndDisabled();
+ 
+         ImGui::Spacing();
+         ImGui::Spacing();
+diff --git a/src/GUI/Screens/Owner/FieldManagementScreenTabs.cpp b/src/GUI/Screens/Owner/FieldManagementScreenTabs.cpp
+index 5835965..1960a31 100644
+--- a/src/GUI/Screens/Owner/FieldManagementScreenTabs.cpp
++++ b/src/GUI/Screens/Owner/FieldManagementScreenTabs.cpp
+@@ -26,7 +26,7 @@ void FieldManagementScreen::renderTabKhungGio() {
+         ImGui::PopStyleColor();
+         ImGui::Spacing();
+ 
+-        std::vector<std::string> dsBuoc = {u8"60 phút / trận", u8"90 phút / trận"};
++
+         if (ImGui::BeginTable(
+                 "##operating_hours_layout",
+                 2,
+@@ -40,12 +40,12 @@ void FieldManagementScreen::renderTabKhungGio() {
+ 
+             ImGui::TableNextRow();
+             ImGui::TableSetColumnIndex(0);
+-            Widgets::Combo(u8"Thời lượng mỗi ca:", "combo_buoc_gio", buocThoiLuongIdx_, dsBuoc);
++            ImGui::Checkbox(u8"Ca 60 phút", &cho60_);
++            ImGui::Checkbox(u8"Ca 90 phút", &cho90_);
+             ImGui::TableSetColumnIndex(1);
+             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetTextLineHeightWithSpacing());
+             if (Widgets::NutChinh(u8"Sinh khung giờ tự động", ImVec2(220.0f, 36.0f))) {
+-            int buoc = (buocThoiLuongIdx_ == 0) ? 60 : 90;
+-            auto kq = GUI::App::Facade::getInstance().sinhKhungGioTuDong(gioMoCua_, gioDongCua_, buoc);
++            auto kq = GUI::App::Facade::getInstance().sinhKhungGioTuDong(gioMoCua_, gioDongCua_, cho60_ && cho90_ ? 0 : (cho60_ ? 60 : (cho90_ ? 90 : -1)));
+             if (kq.ok) {
+                 reloadViewModel();
+             } else if (!kq.loi.empty()) {
+diff --git a/src/GUI/Screens/Owner/GiaiScreen.cpp b/src/GUI/Screens/Owner/GiaiScreen.cpp
+index 9eaf876..2a348f3 100644
+--- a/src/GUI/Screens/Owner/GiaiScreen.cpp
++++ b/src/GUI/Screens/Owner/GiaiScreen.cpp
+@@ -5,6 +5,7 @@
+ #include <string>
+ #include <vector>
+ #include <imgui.h>
++#include "GUI/Widgets/FacilityPicker.h"
+ 
+ #include "Core/DateTime.h"
+ #include "GUI/Theme/Theme.h"
+@@ -58,8 +59,16 @@ void GiaiScreen::reloadViewModel() {
+ 
+     // 1. Nạp danh sách giải đấu toàn bộ
+     // LÝ DO CHỌN: LinkedList lưu trữ danh sách giải đấu cho phép chèn và xóa phần tử ở mọi vị trí với O(1)
++    facilities_ = facade.getCoSoCuaChuSan();
++    facilityFilter_ = facade.getCoSoDangChon();
+     danhSachGiai_ = facade.getDanhSachGiaiDau();
+     danhSachChoDuyet_ = facade.getYeuCauGiaiDauChoDuyet();
++    const auto scopedFields = facade.getDanhSachSanBongCuaChuSan();
++    const auto outside = [&](const auto& g) {
++        return std::none_of(scopedFields.begin(), scopedFields.end(), [&](const auto& f){ return f.maSan == g.maSan; });
++    };
++    danhSachGiai_.erase(std::remove_if(danhSachGiai_.begin(), danhSachGiai_.end(), outside), danhSachGiai_.end());
++    danhSachChoDuyet_.erase(std::remove_if(danhSachChoDuyet_.begin(), danhSachChoDuyet_.end(), outside), danhSachChoDuyet_.end());
+ 
+     // 2. Chuyển đổi sang TableRows cho Tab 1
+     tableRowsGiai_.clear();
+@@ -121,6 +130,11 @@ void GiaiScreen::reloadViewModel() {
+ }
+ 
+ void GiaiScreen::render() {
++    if (Widgets::FacilityPicker("##tournament_facility", facilities_, facilityFilter_)) {
++        if (GUI::App::Facade::getInstance().chonCoSo(facilityFilter_)) {
++            formIndexSan_ = 0; formIndexKhungGio_ = 0; reloadViewModel();
++        }
++    }
+     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS hiển thị TextPrimary tương phản cao trên nền Surface
+     if (ImGui::BeginTabBar("##GiaiTabBar", ImGuiTabBarFlags_None)) {
+         if (ImGui::BeginTabItem(u8"Danh sách giải đấu")) {
+diff --git a/src/GUI/Screens/Owner/KhachHangScreen.cpp b/src/GUI/Screens/Owner/KhachHangScreen.cpp
+index eb2490c..cc936c0 100644
+--- a/src/GUI/Screens/Owner/KhachHangScreen.cpp
++++ b/src/GUI/Screens/Owner/KhachHangScreen.cpp
+@@ -3,6 +3,7 @@
+ #include <algorithm>
+ 
+ #include <imgui.h>
++#include "GUI/Widgets/FacilityPicker.h"
+ 
+ #include "GUI/Theme/Theme.h"
+ #include "GUI/Widgets/Card.h"
+@@ -30,7 +31,8 @@ void KhachHangScreen::reloadViewModel() {
+     auto& facade = GUI::App::Facade::getInstance();
+ 
+     // 1. Nạp danh bạ khách hàng
+-    danhSachKhach_ = facade.getDanhSachKhachHangCuaChuSan();
++    facilities_ = facade.getCoSoCuaChuSan();
++    danhSachKhach_ = facade.getDanhSachKhachHangCuaChuSan(facilityFilter_);
+     tableRowsDanhBa_.clear();
+ 
+     for (size_t i = 0; i < danhSachKhach_.size(); ++i) {
+@@ -61,9 +63,9 @@ void KhachHangScreen::reloadViewModel() {
+         if (khach != danhSachKhach_.end()) {
+             khachDangChon_ = *khach;
+             lichSuDatCuaKhach_ =
+-                facade.getLichSuDatCuaKhachCuaChuSan(sdtDangChon_);
++                facade.getLichSuDatCuaKhachCuaChuSan(sdtDangChon_, facilityFilter_);
+             danhGiaCuaKhach_ =
+-                facade.getDanhGiaCuaKhachCuaChuSan(sdtDangChon_);
++                facade.getDanhGiaCuaKhachCuaChuSan(sdtDangChon_, facilityFilter_);
+         } else {
+             sdtDangChon_.clear();
+         }
+@@ -72,18 +74,24 @@ void KhachHangScreen::reloadViewModel() {
+     // 3. Nạp danh sách đánh giá nhận xét
+     // LÝ DO CHỌN: LinkedList quản lý danh sách đánh giá nhận xét,
+     // các đánh giá mới nhất được chèn vào đầu danh sách với độ phức tạp O(1).
+-    const std::string maLoc = locSanIndex_ > 0 && locSanIndex_ <= static_cast<int>(danhSachSan_.size())
+-        ? danhSachSan_[locSanIndex_ - 1].maSan : "";
+-    danhSachSan_ = facade.getDanhSachSanBongCuaChuSan();
+-    locSanIndex_ = 0;
+-    for (size_t i = 0; i < danhSachSan_.size(); ++i)
+-        if (danhSachSan_[i].maSan == maLoc) locSanIndex_ = static_cast<int>(i + 1);
++    danhSachSan_ = facade.getDanhSachSanBongCuaChuSan(true);
+     danhSachDanhGia_ = facade.getDanhSachDanhGia();
+-    diemTBToanCoSo_ = facade.getDiemTrungBinhToanCoSo();
++    if (!facilityFilter_.empty()) {
++        danhSachSan_.erase(std::remove_if(danhSachSan_.begin(), danhSachSan_.end(),
++            [&](const auto& f){ return f.facilityId != facilityFilter_; }), danhSachSan_.end());
++        danhSachDanhGia_.erase(std::remove_if(danhSachDanhGia_.begin(), danhSachDanhGia_.end(), [&](const auto& r){
++            return std::none_of(danhSachSan_.begin(), danhSachSan_.end(), [&](const auto& f){ return f.maSan == r.maSan; });
++        }), danhSachDanhGia_.end());
++    }
++    locSanIndex_ = 0;
++    diemTBToanCoSo_ = 0.0f;
++    for (const auto& r : danhSachDanhGia_) diemTBToanCoSo_ += r.soSao;
++    if (!danhSachDanhGia_.empty()) diemTBToanCoSo_ /= static_cast<float>(danhSachDanhGia_.size());
+     diemTBTungSan_ = facade.getDiemTrungBinhTungSan();
+ }
+ 
+ void KhachHangScreen::render() {
++    if (Widgets::FacilityPicker("##customer_facility", facilities_, facilityFilter_, true)) reloadViewModel();
+     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS hiển thị TextPrimary tương phản cao trên nền Surface
+     if (ImGui::BeginTabBar("##KhachHangTabBar", ImGuiTabBarFlags_None)) {
+         if (ImGui::BeginTabItem(u8"Danh bạ khách hàng")) {
+diff --git a/src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp b/src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp
+index a6257ca..4caa9a8 100644
+--- a/src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp
++++ b/src/GUI/Screens/Owner/KhachHangScreenChiTiet.cpp
+@@ -56,7 +56,7 @@ void KhachHangScreen::renderPanelChiTietKhachHang() {
+             ImGui::PopStyleColor();
+         } else {
+             for (const auto& don : lichSuDatCuaKhach_) {
+-                ImGui::Bullet(); ImGui::TextWrapped(u8"%s | Sân %s | %s", don.ngay.c_str(), don.maSan.c_str(), don.khungGio.c_str());
++                ImGui::Bullet(); ImGui::TextWrapped(u8"%s | %s | Sân %s | %s", don.ngay.c_str(), don.tenCoSo.c_str(), don.maSan.c_str(), don.khungGio.c_str());
+             }
+         }
+ 
+diff --git a/src/GUI/Screens/Owner/OwnerShellScreen.cpp b/src/GUI/Screens/Owner/OwnerShellScreen.cpp
+index 259c89e..e562f4e 100644
+--- a/src/GUI/Screens/Owner/OwnerShellScreen.cpp
++++ b/src/GUI/Screens/Owner/OwnerShellScreen.cpp
+@@ -120,7 +120,7 @@ void OwnerShellScreen::renderSidebar() {
+     std::vector<Widgets::SidebarItem> menuItems = {
+         {"0", "dashboard", u8"Tổng quan"},
+         {"1", "pitch", u8"Sân bóng"},
+-        {"2", "plus", u8"Khởi tạo sân"},
++        {"2", "plus", u8"Khởi tạo cụm sân"},
+         {"3", "users", u8"Khách hàng"},
+         {"4", "trophy", u8"Giải đấu"}
+     };
+@@ -148,7 +148,7 @@ void OwnerShellScreen::renderTopBar() {
+     const char* tabTitles[] = {
+         u8"Tổng quan",
+         u8"Sân bóng",
+-        u8"Khởi tạo sân",
++        u8"Khởi tạo cụm sân",
+         u8"Khách hàng",
+         u8"Giải đấu"
+     };
+diff --git a/src/GUI/Screens/Renter/DanhGiaScreen.cpp b/src/GUI/Screens/Renter/DanhGiaScreen.cpp
+index 9bb55df..d63c5d1 100644
+--- a/src/GUI/Screens/Renter/DanhGiaScreen.cpp
++++ b/src/GUI/Screens/Renter/DanhGiaScreen.cpp
+@@ -47,7 +47,7 @@ void DanhGiaScreen::reloadViewModel() {
+     std::string loi;
+     if (facade.getDanhSachCoSo(coSo, loi)) {
+         for (auto* n = coSo.get_head(); n != nullptr; n = n->next) {
+-            tenCoSoTheoChuSan_[n->data.ownerId] = n->data.name;
++            tenCoSoTheoChuSan_[n->data.facilityKey()] = n->data.name;
+         }
+     }
+ }
+@@ -99,7 +99,7 @@ void DanhGiaScreen::renderFormDanhGia() {
+         std::vector<std::string> dsTenSan;
+         for (const auto& s : danhSachSan_) {
+             // Hiển thị "Sân 5 người - Tên cơ sở" thay vì mã nội bộ; mã chỉ dùng để định danh.
+-            const auto it = tenCoSoTheoChuSan_.find(s.ownerUserId);
++            const auto it = tenCoSoTheoChuSan_.find(s.facilityId);
+             std::string nhan = s.tenSan;
+             if (it != tenCoSoTheoChuSan_.end() && !it->second.empty()) {
+                 nhan += " - " + it->second;
+diff --git a/src/GUI/Screens/Renter/DatSanScreen.cpp b/src/GUI/Screens/Renter/DatSanScreen.cpp
+index b0341f3..bdf0ab2 100644
+--- a/src/GUI/Screens/Renter/DatSanScreen.cpp
++++ b/src/GUI/Screens/Renter/DatSanScreen.cpp
+@@ -29,7 +29,7 @@ DatSanScreen::DatSanScreen(std::function<void()> onXemLichCuaToi)
+ void DatSanScreen::onEnter() {
+     buocHienTai_ = 1;
+     ngayChon_ = ngayHienThi(DateTime::today());
+-    ownerIdChon_.clear();
++    facilityIdChon_.clear();
+     maSanChon_.clear();
+     khungGioChon_.clear();
+     cacCaDangChon_.clear();
+@@ -47,12 +47,13 @@ void DatSanScreen::reloadViewModel() {
+     loaiSanCoSan_.clear();
+     loiTaiTaiDuLieu_.clear();
+     if (!facade.getDanhSachCoSo(danhSachCoSo_, loiTaiTaiDuLieu_)) return;
++    danhSachCoSo_.removeIf([](const VenueFacilityRecord& f){ return !f.active; });
+ 
+     for (auto* facility = danhSachCoSo_.get_head();
+          facility != nullptr; facility = facility->next) {
+         LinkedList<VenueFieldRecord> fields;
+-        if (!facade.getDanhSachSanTheoChuSan(
+-                facility->data.ownerId, 0, false, fields,
++        if (!facade.getDanhSachSanTheoCoSo(
++                facility->data.facilityKey(), 0, false, fields,
+                 loiTaiTaiDuLieu_)) {
+             return;
+         }
+@@ -61,19 +62,19 @@ void DatSanScreen::reloadViewModel() {
+              field = field->next) {
+             ++fieldCount;
+         }
+-        soSanTheoCoSo_[facility->data.ownerId] = fieldCount;
++        soSanTheoCoSo_[facility->data.facilityKey()] = fieldCount;
+         long long lowestPrice = 0;
+         if (!facade.getGiaThapNhatCoSo(
+-                facility->data.ownerId, lowestPrice, loiTaiTaiDuLieu_)) {
++                facility->data.facilityKey(), lowestPrice, loiTaiTaiDuLieu_)) {
+             return;
+         }
+-        giaThapNhatTheoCoSo_[facility->data.ownerId] = lowestPrice;
++        giaThapNhatTheoCoSo_[facility->data.facilityKey()] = lowestPrice;
+     }
+ 
+-    if (!ownerIdChon_.empty()) {
++    if (!facilityIdChon_.empty()) {
+         for (auto* facility = danhSachCoSo_.get_head();
+              facility != nullptr; facility = facility->next) {
+-            if (facility->data.ownerId != ownerIdChon_) continue;
++            if (facility->data.facilityKey() != facilityIdChon_) continue;
+             choPhep60Phut_ = facility->data.allows60Minutes;
+             choPhep90Phut_ = facility->data.allows90Minutes;
+             break;
+@@ -82,8 +83,8 @@ void DatSanScreen::reloadViewModel() {
+             (thoiLuongChon_ == 90 && !choPhep90Phut_)) {
+             thoiLuongChon_ = choPhep60Phut_ ? 60 : 90;
+         }
+-        if (!facade.getDanhSachSanTheoChuSan(
+-                ownerIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
++        if (!facade.getDanhSachSanTheoCoSo(
++                facilityIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
+             return;
+         }
+         loaiSanCoSan_.clear();
+@@ -175,7 +176,7 @@ void DatSanScreen::capNhatTongTien() {
+ }
+ 
+ void DatSanScreen::chonCoSo(const VenueFacilityRecord& facility) {
+-    ownerIdChon_ = facility.ownerId;
++    facilityIdChon_ = facility.facilityKey();
+     tenCoSoChon_ = facility.name;
+     diaChiCoSoChon_ = facility.address;
+     choPhep60Phut_ = facility.allows60Minutes;
+@@ -187,8 +188,8 @@ void DatSanScreen::chonCoSo(const VenueFacilityRecord& facility) {
+     cacCaDangChon_.clear();
+     giaGoc_ = 0;
+     loaiSanCoSan_.clear();
+-    if (GUI::App::Facade::getInstance().getDanhSachSanTheoChuSan(
+-            ownerIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
++    if (GUI::App::Facade::getInstance().getDanhSachSanTheoCoSo(
++            facilityIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
+         for (auto* field = danhSachSan_.get_head(); field != nullptr;
+              field = field->next) {
+             loaiSanCoSan_[field->data.size] = true;
+diff --git a/src/GUI/Screens/Renter/DatSanScreenBuoc1Va2.cpp b/src/GUI/Screens/Renter/DatSanScreenBuoc1Va2.cpp
+index e97152d..1dfcb4c 100644
+--- a/src/GUI/Screens/Renter/DatSanScreenBuoc1Va2.cpp
++++ b/src/GUI/Screens/Renter/DatSanScreenBuoc1Va2.cpp
+@@ -100,7 +100,7 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
+             for (int pass = 0; pass < 2; ++pass) {
+                 for (auto* node = danhSachCoSo_.get_head(); node != nullptr; node = node->next) {
+                     const VenueFacilityRecord& facility = node->data;
+-                    if ((soSanTheoCoSo_[facility.ownerId] > 0) != (pass == 0)) continue;
++                    if ((soSanTheoCoSo_[facility.facilityKey()] > 0) != (pass == 0)) continue;
+                     if (!tuKhoaCoSo_.empty() &&
+                         Widgets::TuKhoaThuong(facility.name).find(Widgets::TuKhoaThuong(tuKhoaCoSo_)) == std::string::npos &&
+                         Widgets::TuKhoaThuong(facility.address).find(Widgets::TuKhoaThuong(tuKhoaCoSo_)) == std::string::npos) {
+@@ -108,7 +108,7 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
+                     }
+ 
+                     ImGui::TableNextColumn();
+-                    renderTheCumSan(facility, soSanTheoCoSo_[facility.ownerId], giaThapNhatTheoCoSo_[facility.ownerId]);
++                    renderTheCumSan(facility, soSanTheoCoSo_[facility.facilityKey()], giaThapNhatTheoCoSo_[facility.facilityKey()]);
+                 }
+             }
+             ImGui::EndTable();
+@@ -117,13 +117,13 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
+ }
+ 
+ void DatSanScreen::renderTheCumSan(const VenueFacilityRecord& facility, int fieldCount, long long lowestPrice) {
+-    ImGui::PushID(facility.ownerId.c_str());
++    ImGui::PushID(facility.facilityKey().c_str());
+     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 12.0f));
+     ImGui::PushStyleColor(ImGuiCol_ChildBg, GUI::Theme::Colors::Surface);
+     ImGui::PushStyleColor(ImGuiCol_Border, GUI::Theme::Colors::Border);
+ 
+-    std::string childId = "##card_" + facility.ownerId;
++    std::string childId = "##card_" + facility.facilityKey();
+     if (ImGui::BeginChild(childId.c_str(), ImVec2(0.0f, std::max(310.0f, 110.0f + 9.0f * ImGui::GetTextLineHeightWithSpacing())), true, ImGuiWindowFlags_None)) {
+         ImDrawList* drawList = ImGui::GetWindowDrawList();
+ 
+diff --git a/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp b/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp
+index 5fd56da..a2edbb6 100644
+--- a/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp
++++ b/src/GUI/Screens/Renter/DatSanScreenBuoc3Va4.cpp
+@@ -330,7 +330,7 @@ void DatSanScreen::renderPhieuDatSan() {
+         Widgets::CungHangNeuVua(180, 12);
+         if (Widgets::NutPhu(u8"Đặt thêm sân khác", ImVec2(180.0f, 38.0f))) {
+             buocHienTai_ = 1;
+-            ownerIdChon_.clear();
++            facilityIdChon_.clear();
+             maSanChon_.clear();
+             khungGioChon_.clear();
+             cacCaDangChon_.clear();
+diff --git a/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp b/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp
+index c7354ed..ceb0555 100644
+--- a/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp
++++ b/src/GUI/Screens/Renter/DatSanScreenGoiY.cpp
+@@ -20,7 +20,7 @@ void DatSanScreen::timGoiY(const std::string& startTime) {
+     gioMuonDat_ = startTime;
+     loiGoiY_.clear();
+     danhSachGoiY_.clear();
+-    const SuggestionRequest request{ownerIdChon_, maSanChon_, loaiSanChon_,
++    const SuggestionRequest request{facilityIdChon_, maSanChon_, loaiSanChon_,
+                                     ngayChon_, startTime, thoiLuongChon_};
+     std::string error;
+     if (!GUI::App::Facade::getInstance().goiYKhungGio(request, danhSachGoiY_, error)) {
+diff --git a/src/GUI/Screens/Renter/LichDatScreen.cpp b/src/GUI/Screens/Renter/LichDatScreen.cpp
+index eefa461..4ef4670 100644
+--- a/src/GUI/Screens/Renter/LichDatScreen.cpp
++++ b/src/GUI/Screens/Renter/LichDatScreen.cpp
+@@ -139,7 +139,7 @@ void LichDatScreen::reloadViewModel() {
+         row.id = don.maDon;
+         row.oDuLieu = {
+             don.maDon,
+-            u8"Sân " + don.maSan,
++            don.tenCoSo.empty() ? u8"Sân " + don.maSan : don.tenCoSo + " / " + don.maSan,
+             GUI::App::ViewFormat::ngayHienThi(don.ngay),
+             don.khungGio,
+             dinhDangTien(don.giaTien),
+diff --git a/src/GUI/Screens/Renter/TaoGiaiScreen.cpp b/src/GUI/Screens/Renter/TaoGiaiScreen.cpp
+index b5f77bc..cfe6c71 100644
+--- a/src/GUI/Screens/Renter/TaoGiaiScreen.cpp
++++ b/src/GUI/Screens/Renter/TaoGiaiScreen.cpp
+@@ -93,13 +93,13 @@ void TaoGiaiScreen::reloadViewModel() {
+         ? std::string() : danhSachSan_[formSanIndex_].maSan;
+     danhSachSan_ = facade.getDanhSachSanBong();
+     danhSachSan_.erase(std::remove_if(danhSachSan_.begin(), danhSachSan_.end(),
+-        [](const GUI::App::SanBongInfo& san) { return san.dangBaoTri; }), danhSachSan_.end());
++        [](const GUI::App::SanBongInfo& san) { return san.dangBaoTri || !san.coSoHoatDong; }), danhSachSan_.end());
+ 
+     formSanIndex_ = -1;
+     tenSanChon_.clear();
+     for (const auto& san : danhSachSan_) {
+         if (san.maSan == sanDaChon) formSanIndex_ = static_cast<int>(tenSanChon_.size());
+-        tenSanChon_.push_back(san.maSan + " - " + san.tenSan +
++        tenSanChon_.push_back(san.tenCoSo + " - " + san.maSan + " - " + san.tenSan +
+                               " (" + std::to_string(san.loaiSan) + u8" người)");
+     }
+ 
+diff --git a/src/Repository/FieldRepository.cpp b/src/Repository/FieldRepository.cpp
+index 2aa0e92..ff651ce 100644
+--- a/src/Repository/FieldRepository.cpp
++++ b/src/Repository/FieldRepository.cpp
+@@ -16,19 +16,20 @@ int statusToRecord(FieldStatus status) {
+     return 0;
+ }
+ 
+-Field fieldFromRecord(const VenueFieldRecord& record) {
++Field fieldFromRecord(const VenueFieldRecord& record, const VenueFacilityRecord& facility) {
+     const FieldSize size = record.size == 11
+         ? FieldSize::ELEVEN
+         : (record.size == 7 ? FieldSize::SEVEN : FieldSize::FIVE);
+     return Field(record.fieldId, record.ownerId, record.name, size, 0,
+-                 record.rules, "06:00", "23:00",
+-                 statusFromRecord(record.status));
++                 record.rules, facility.openTime, facility.closeTime,
++                 statusFromRecord(record.status), record.facilityKey());
+ }
+ 
+ VenueFieldRecord recordFromField(const Field& field) {
+     VenueFieldRecord record;
+     record.fieldId = field.getFieldId();
+     record.ownerId = field.getOwnerUserId();
++    record.facilityId = field.getFacilityId();
+     record.name = field.getName();
+     record.size = static_cast<int>(field.getSize());
+     record.status = statusToRecord(field.getStatus());
+@@ -52,7 +53,13 @@ bool FieldRepository::findById(const std::string& fieldId, Field& out,
+     if (!loadAll(fields, error)) return false;
+     for (auto* node = fields.get_head(); node != nullptr; node = node->next) {
+         if (node->data.fieldId != fieldId) continue;
+-        out = fieldFromRecord(node->data);
++        LinkedList<VenueFacilityRecord> facilities;
++        if (!venue_repository_.loadFacilities(facilities, error)) return false;
++        const auto* f = facilities.findIf([&](const VenueFacilityRecord& r) {
++            return r.facilityKey() == node->data.facilityKey() && r.ownerId == node->data.ownerId;
++        });
++        if (!f) { error = "Không tìm thấy cơ sở của sân."; return false; }
++        out = fieldFromRecord(node->data, *f);
+         return true;
+     }
+     error = "Không tìm thấy sân.";
+@@ -80,11 +87,13 @@ bool FieldRepository::update(const Field& field, std::string& error) {
+             return record.fieldId == field.getFieldId();
+         });
+     if (existing != nullptr) {
+-        if (existing->ownerId != field.getOwnerUserId()) {
++        if (existing->ownerId != field.getOwnerUserId() || existing->facilityKey() != field.getFacilityId()) {
+             error = "Không thể thay đổi chủ sở hữu của sân.";
+             return false;
+         }
++        const auto facilityId = existing->facilityKey();
+         *existing = recordFromField(field);
++        existing->facilityId = facilityId;
+         return venue_repository_.saveFields(fields, error);
+     }
+     error = "Không tìm thấy sân cần cập nhật.";
+diff --git a/src/Repository/ReportRepository.cpp b/src/Repository/ReportRepository.cpp
+index c697d9a..cd86e48 100644
+--- a/src/Repository/ReportRepository.cpp
++++ b/src/Repository/ReportRepository.cpp
+@@ -20,6 +20,7 @@ bool ReportRepository::loadFields(
+         ReportFieldRecord field;
+         field.fieldId = record.fieldId;
+         field.ownerUserId = record.ownerId;
++        field.facilityId = record.facilityKey();
+         field.name = record.name;
+         field.size = record.size;
+         field.underMaintenance = record.status != 0;
+@@ -27,7 +28,7 @@ bool ReportRepository::loadFields(
+         for (auto* priceNode = prices.get_head(); priceNode != nullptr;
+              priceNode = priceNode->next) {
+             const VenuePriceRecord& price = priceNode->data;
+-            if (price.ownerId != record.ownerId ||
++            if (price.facilityKey() != record.facilityKey() ||
+                 price.fieldSize != record.size || price.durationMinutes <= 0) {
+                 continue;
+             }
+@@ -52,7 +53,7 @@ bool ReportRepository::saveFields(
+         const ReportFieldRecord& field = node->data;
+         records.push_back({field.fieldId, field.ownerUserId, field.name,
+                            field.size, field.underMaintenance ? 2 : 0,
+-                           field.rules});
++                           field.rules, field.facilityId});
+     }
+     return venue_repository_.saveFields(records, error);
+ }
+@@ -62,7 +63,9 @@ bool ReportRepository::loadBookings(
+     std::string& error
+ ) const {
+     LinkedList<VenueBookingRecord> venueBookings;
+-    if (!venue_repository_.loadBookings(venueBookings, error)) return false;
++    LinkedList<VenueFieldRecord> fields;
++    if (!venue_repository_.loadBookings(venueBookings, error) ||
++        !venue_repository_.loadFields(fields, error)) return false;
+     bookings.clear();
+     for (auto* node = venueBookings.get_head(); node != nullptr;
+          node = node->next) {
+@@ -71,6 +74,10 @@ bool ReportRepository::loadBookings(
+         booking.bookingId = record.bookingId;
+         booking.fieldId = record.fieldId;
+         booking.ownerUserId = record.ownerId;
++        const auto* field = fields.findIf([&](const VenueFieldRecord& f){
++            return f.fieldId == record.fieldId && f.ownerId == record.ownerId;
++        });
++        booking.facilityId = field ? field->facilityKey() : record.ownerId;
+         booking.customerId = record.customerId;
+         booking.customerName = record.customerName;
+         booking.customerPhone = record.customerPhone;
+diff --git a/src/Repository/VenueRepositoryCatalog.cpp b/src/Repository/VenueRepositoryCatalog.cpp
+index d1673d6..32b9143 100644
+--- a/src/Repository/VenueRepositoryCatalog.cpp
++++ b/src/Repository/VenueRepositoryCatalog.cpp
+@@ -28,6 +28,7 @@ bool VenueRepository::loadFacilities(
+         }
+         VenueFacilityRecord record;
+         record.ownerId = *ownerId;
++        record.facilityId = *ownerId;
+         record.name = *name;
+         record.address = *address;
+         record.phone = *phone;
+@@ -41,8 +42,59 @@ bool VenueRepository::loadFacilities(
+         }
+         records.push_back(record);
+     }
++    // LÝ DO CHỌN: đọc cơ sở mặc định từ tài khoản cũ, sau đó áp dụng cấu hình
++    // độc lập đã lưu; đăng ký tài khoản mới vẫn tự có cơ sở mặc định.
++    LinkedList<std::string> saved;
++    if (manager.readAllLinesWithStatus("data/facilities.txt", saved, error) ==
++        FileReadStatus::Error) return false;
++    LinkedList<std::string> seen;
++    for (auto* n = saved.get_head(); n; n = n->next) {
++        LinkedList<std::string> p;
++        tachTruong(n->data, p);
++        if (p.size() != 10) { error = "Dữ liệu facilities.txt không đúng định dạng."; return false; }
++        VenueFacilityRecord f;
++        f.facilityId = *truongTai(p, 0); f.ownerId = *truongTai(p, 1);
++        f.name = *truongTai(p, 2); f.address = *truongTai(p, 3);
++        f.phone = *truongTai(p, 4); f.openTime = *truongTai(p, 5);
++        f.closeTime = *truongTai(p, 6);
++        f.allows60Minutes = *truongTai(p, 7) == "1";
++        f.allows90Minutes = *truongTai(p, 8) == "1";
++        f.active = *truongTai(p, 9) == "1";
++        if (f.facilityId.empty() || seen.findIf([&](const std::string& id){ return id == f.facilityId; }) ||
++            !records.findIf([&](const VenueFacilityRecord& r){ return r.ownerId == f.ownerId; })) {
++            error = "Mã cơ sở bị trùng hoặc chủ sở hữu không hợp lệ."; return false;
++        }
++        seen.push_back(f.facilityId);
++        auto* existing = records.findIf([&](const VenueFacilityRecord& r){ return r.facilityKey() == f.facilityId; });
++        if (existing) {
++            if (existing->ownerId != f.ownerId) { error = "Sai chủ sở hữu cơ sở."; return false; }
++            *existing = f;
++        } else records.push_back(f);
++    }
+     return true;
+ }
++bool VenueRepository::ensureFacilityCatalog(const LinkedList<VenueFacilityRecord>& records,
++                                            std::string& error) const {
++    LinkedList<std::string> lines;
++    const auto status = file_manager_.readAllLinesWithStatus("data/facilities.txt", lines, error);
++    if (status == FileReadStatus::Error) return false;
++    if (status == FileReadStatus::Loaded) return true;
++    return saveFacilities(records, error);
++}
++bool VenueRepository::saveFacilities(const LinkedList<VenueFacilityRecord>& records,
++                                    std::string& error) const {
++    LinkedList<std::string> lines;
++    for (auto* n = records.get_head(); n; n = n->next) {
++        const auto& f = n->data;
++        lines.push_back(FileManager::join(f.facilityKey()) + "|" +
++            FileManager::join(f.ownerId) + "|" + FileManager::join(f.name) + "|" +
++            FileManager::join(f.address) + "|" + FileManager::join(f.phone) + "|" +
++            FileManager::join(f.openTime) + "|" + FileManager::join(f.closeTime) + "|" +
++            (f.allows60Minutes ? "1" : "0") + "|" +
++            (f.allows90Minutes ? "1" : "0") + "|" + (f.active ? "1" : "0"));
++    }
++    return atomicWrite(file_manager_, "data/facilities.txt", lines, error);
++}
+ bool VenueRepository::loadFields(
+     LinkedList<VenueFieldRecord>& records,
+     std::string& error
+@@ -56,7 +108,10 @@ bool VenueRepository::loadFields(
+         tachTruong(node->data, parts);
+         VenueFieldRecord field;
+         long long size = 0;
+-        if (parts.size() == 6) {
++        const auto* statusColumn = truongTai(parts, 4);
++        const bool newFormat = parts.size() == 7 && statusColumn &&
++            (*statusColumn == "ACTIVE" || *statusColumn == "INACTIVE" || *statusColumn == "MAINTENANCE");
++        if (parts.size() == 6 || newFormat) {
+             field.fieldId = *truongTai(parts, 0);
+             field.ownerId = *truongTai(parts, 1);
+             field.name = *truongTai(parts, 2);
+@@ -68,6 +123,7 @@ bool VenueRepository::loadFields(
+             const std::string& status = *truongTai(parts, 4);
+             field.status = status == "MAINTENANCE" ? 2 : (status == "INACTIVE" ? 1 : 0);
+             field.rules = *truongTai(parts, 5);
++            if (newFormat) field.facilityId = *truongTai(parts, 6);
+         } else if (parts.size() == 7) {
+             long long oldRate = 0;
+             if (!parseSo(*truongTai(parts, 3), size) ||
+@@ -85,6 +141,7 @@ bool VenueRepository::loadFields(
+             error = "Bản ghi sân trong data/fields.txt không đúng định dạng.";
+             return false;
+         }
++        if (field.facilityId.empty()) field.facilityId = field.ownerId;
+         records.push_back(field);
+     }
+     return true;
+@@ -102,7 +159,7 @@ bool VenueRepository::saveFields(
+             FileManager::join(field.name) + "|" +
+             std::to_string(field.size) + "|" +
+             tenTrangThai(field.status) + "|" +
+-            FileManager::join(field.rules)
++            FileManager::join(field.rules) + "|" + FileManager::join(field.facilityKey())
+         );
+     }
+     return atomicWrite(file_manager_, "data/fields.txt", lines, error);
+@@ -121,7 +178,7 @@ bool VenueRepository::loadPrices(
+         long long size = 0;
+         long long duration = 0;
+         long long price = 0;
+-        if (parts.size() != 5 ||
++        if ((parts.size() != 5 && parts.size() != 6) ||
+             !parseSo(*truongTai(parts, 1), size) ||
+             !parseSo(*truongTai(parts, 2), duration) ||
+             !parseSo(*truongTai(parts, 4), price)) {
+@@ -134,6 +191,8 @@ bool VenueRepository::loadPrices(
+         record.durationMinutes = static_cast<int>(duration);
+         record.startTime = *truongTai(parts, 3);
+         record.priceVnd = price;
++        record.facilityId = parts.size() == 6 ? *truongTai(parts, 5) : record.ownerId;
++        if (record.facilityId.empty()) record.facilityId = record.ownerId;
+         records.push_back(record);
+     }
+     return true;
+@@ -150,7 +209,7 @@ bool VenueRepository::savePrices(
+             std::to_string(price.fieldSize) + "|" +
+             std::to_string(price.durationMinutes) + "|" +
+             FileManager::join(price.startTime) + "|" +
+-            std::to_string(price.priceVnd)
++            std::to_string(price.priceVnd) + "|" + FileManager::join(price.facilityKey())
+         );
+     }
+     return atomicWrite(file_manager_, "data/prices.txt", lines, error);
+@@ -163,54 +222,13 @@ bool VenueRepository::updateFacilityHours(
+     bool allows90Minutes,
+     std::string& error
+ ) const {
+-    FileManager& manager = file_manager_;
+-    LinkedList<std::string> accounts;
+-    if (!manager.readAllLines("data/accounts.txt", accounts, error)) return false;
+-    bool found = false;
+-    accounts.forEach([&](std::string& accountLine) {
+-        if (found) return;
+-        LinkedList<std::string> fields;
+-        tachTruong(accountLine, fields);
+-        const std::string* kind = truongTai(fields, 0);
+-        const std::string* id = truongTai(fields, 1);
+-        if (kind == nullptr || *kind != "OWNER" || id == nullptr ||
+-            *id != ownerId) {
+-            return;
+-        }
+-        LinkedList<std::string> updatedFields;
+-        const int lastIndex = fields.size() > 13 ? fields.size() - 1 : 13;
+-        auto* field = fields.get_head();
+-        for (int index = 0; index <= lastIndex; ++index) {
+-            const std::string* existing =
+-                field == nullptr ? nullptr : &field->data;
+-            if (field != nullptr) field = field->next;
+-            if (index == 9) updatedFields.push_back(openTime);
+-            else if (index == 10) updatedFields.push_back(closeTime);
+-            else if (index == 12) {
+-                updatedFields.push_back(allows60Minutes ? "1" : "0");
+-            } else if (index == 13) {
+-                updatedFields.push_back(allows90Minutes ? "1" : "0");
+-            } else if (existing != nullptr) {
+-                updatedFields.push_back(*existing);
+-            } else {
+-                updatedFields.push_back("");
+-            }
+-        }
+-        std::string line;
+-        bool first = true;
+-        for (auto* field = updatedFields.get_head(); field != nullptr; field = field->next) {
+-            if (!first) line += '|';
+-            line += FileManager::join(field->data);
+-            first = false;
+-        }
+-        accountLine = line;
+-        found = true;
+-    });
+-    if (!found) {
+-        error = "Không có quyền thay đổi giờ hoạt động của cơ sở này.";
+-        return false;
+-    }
+-    return atomicWrite(file_manager_, "data/accounts.txt", accounts, error);
++    LinkedList<VenueFacilityRecord> facilities;
++    if (!loadFacilities(facilities, error)) return false;
++    auto* f = facilities.findIf([&](const VenueFacilityRecord& r){ return r.facilityKey() == ownerId; });
++    if (!f) { error = "Không tìm thấy cơ sở."; return false; }
++    f->openTime = openTime; f->closeTime = closeTime;
++    f->allows60Minutes = allows60Minutes; f->allows90Minutes = allows90Minutes;
++    return saveFacilities(facilities, error);
+ }
+ bool VenueRepository::loadFieldImages(
+     LinkedList<VenueFieldImageRecord>& records,
+diff --git a/src/Repository/VenueRepositoryFacilityTransaction.cpp b/src/Repository/VenueRepositoryFacilityTransaction.cpp
+new file mode 100644
+index 0000000..4c95b19
+--- /dev/null
++++ b/src/Repository/VenueRepositoryFacilityTransaction.cpp
+@@ -0,0 +1,71 @@
++#include "Repository/VenueRepository.h"
++#include "Storage/FileManager.h"
++#include <filesystem>
++
++namespace {
++const char* const paths[] = {"data/fields.txt", "data/prices.txt", "data/facilities.txt"};
++const char* const journal = "data/facility-create.pending";
++std::string backup(const std::string& path) { return path + ".facility-create.bak"; }
++bool removeFile(const std::string& path, std::string& error) {
++    std::error_code ec;
++    std::filesystem::remove(path, ec);
++    if (ec) { error = "Không thể dọn file " + path + ": " + ec.message(); return false; }
++    return true;
++}
++}
++
++bool VenueRepository::recoverFacilityCreation(std::string& error) const {
++    LinkedList<std::string> lines;
++    const auto status = file_manager_.readAllLinesWithStatus(journal, lines, error);
++    if (status == FileReadStatus::NotFound) return true;
++    if (status == FileReadStatus::Error) return false;
++    if (lines.size() != 3) { error = "Nhật ký khởi tạo cơ sở không hợp lệ."; return false; }
++    // LÝ DO CHỌN: đường dẫn cố định; nhật ký chỉ giữ trạng thái tồn tại ban đầu.
++    auto* n = lines.get_head();
++    for (const char* path : paths) {
++        if (n->data != "0" && n->data != "1") { error = "Nhật ký khởi tạo cơ sở bị hỏng."; return false; }
++        if (n->data == "1") {
++            LinkedList<std::string> data;
++            if (file_manager_.readAllLinesWithStatus(backup(path), data, error) != FileReadStatus::Loaded) {
++                error = "Thiếu bản sao phục hồi: " + backup(path); return false;
++            }
++        }
++        n = n->next;
++    }
++    n = lines.get_head();
++    for (const char* path : paths) {
++        if (n->data == "1") {
++            if (!file_manager_.restoreFile(backup(path), path, error)) return false;
++        } else if (n->data == "0") {
++            if (!removeFile(path, error)) return false;
++        } else { error = "Nhật ký khởi tạo cơ sở bị hỏng."; return false; }
++        n = n->next;
++    }
++    return removeFile(journal, error);
++}
++
++bool VenueRepository::commitFacilityCreation(const LinkedList<VenueFacilityRecord>& facilities,
++                                             const LinkedList<VenueFieldRecord>& fields,
++                                             const LinkedList<VenuePriceRecord>& prices,
++                                             std::string& error) const {
++    // Không bắt đầu giao dịch mới khi giao dịch cũ chưa được phục hồi.
++    LinkedList<std::string> pending;
++    if (file_manager_.readAllLinesWithStatus(journal, pending, error) != FileReadStatus::NotFound) {
++        if (error.empty()) error = "Còn giao dịch tạo cơ sở chưa kết thúc. Hãy khởi động lại.";
++        return false;
++    }
++    LinkedList<std::string> flags;
++    for (const char* path : paths) {
++        std::error_code ec;
++        const bool exists = std::filesystem::exists(path, ec);
++        if (ec) { error = "Không kiểm tra được file dữ liệu: " + std::string(path); return false; }
++        if (exists && !file_manager_.backupFile(path, backup(path), error)) return false;
++        flags.push_back(exists ? "1" : "0");
++    }
++    if (!file_manager_.writeAllLines(journal, flags, error)) return false;
++    if (saveFields(fields, error) && savePrices(prices, error) &&
++        saveFacilities(facilities, error) && removeFile(journal, error)) return true;
++    std::string rollback;
++    if (!recoverFacilityCreation(rollback)) error += " | Lỗi phục hồi: " + rollback;
++    return false;
++}
+diff --git a/src/Repository/VenueRepositoryMigration.cpp b/src/Repository/VenueRepositoryMigration.cpp
+index 7686766..a9c4773 100644
+--- a/src/Repository/VenueRepositoryMigration.cpp
++++ b/src/Repository/VenueRepositoryMigration.cpp
+@@ -1,4 +1,5 @@
+ #include "Core/DateTime.h"
++#include "Service/AvailabilityService.h"
+ #include "Repository/VenueRepository.h"
+ #include "VenueRepositoryInternal.h"
+ #include <cstdio>
+@@ -24,11 +25,12 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
+          facilityNode != nullptr;
+          facilityNode = facilityNode->next) {
+         const VenueFacilityRecord& facility = facilityNode->data;
++        if (!facility.active) continue;
+         bool hasActiveField = false;
+         for (auto* fieldNode = fields.get_head();
+              fieldNode != nullptr;
+              fieldNode = fieldNode->next) {
+-            if (fieldNode->data.ownerId == facility.ownerId &&
++            if (fieldNode->data.facilityKey() == facility.facilityKey() &&
+                 fieldNode->data.status == 0) {
+                 hasActiveField = true;
+             }
+@@ -39,7 +41,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
+                 for (auto* fieldNode = fields.get_head();
+                      fieldNode != nullptr;
+                      fieldNode = fieldNode->next) {
+-                    if (fieldNode->data.ownerId == facility.ownerId &&
++                    if (fieldNode->data.facilityKey() == facility.facilityKey() &&
+                         fieldNode->data.size == size) {
+                         hasSize = true;
+                     }
+@@ -47,16 +49,17 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
+                 if (hasSize) continue;
+                 VenueFieldRecord field;
+                 field.ownerId = facility.ownerId;
++                field.facilityId = facility.facilityKey();
+                 field.size = size;
+                 field.name = "Sân " + std::to_string(size) + " người";
+-                field.fieldId = "F-" + facility.ownerId + "-" +
++                field.fieldId = "F-" + facility.facilityKey() + "-" +
+                     std::to_string(size);
+                 bool duplicate = true;
+                 int suffix = 1;
+                 while (duplicate) {
+                     duplicate = coField(fields, field.fieldId);
+                     if (duplicate) {
+-                        field.fieldId = "F-" + facility.ownerId + "-" +
++                        field.fieldId = "F-" + facility.facilityKey() + "-" +
+                             std::to_string(size) + "-" + std::to_string(suffix++);
+                     }
+                 }
+@@ -68,8 +71,10 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
+ 
+         for (const int size : {5, 7, 11}) {
+             for (const int duration : {60, 90}) {
+-                for (int minute = 6 * 60;
+-                     minute + duration <= 23 * 60;
++                const int opening = AvailabilityService::minutes(facility.openTime);
++                const int closing = AvailabilityService::minutes(facility.closeTime);
++                for (int minute = opening;
++                     minute >= 0 && minute + duration <= closing;
+                      minute += 30) {
+                     const std::string start = DateTime::formatMinutes(minute);
+                     bool exists = false;
+@@ -77,7 +82,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
+                          priceNode != nullptr;
+                          priceNode = priceNode->next) {
+                         const VenuePriceRecord& price = priceNode->data;
+-                        if (price.ownerId == facility.ownerId &&
++                        if (price.facilityKey() == facility.facilityKey() &&
+                             price.fieldSize == size &&
+                             price.durationMinutes == duration &&
+                             price.startTime == start) {
+@@ -91,11 +96,19 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
+                     if (facility.ownerId != "US01") base += 50000LL;
+                     VenuePriceRecord price;
+                     price.ownerId = facility.ownerId;
++                    price.facilityId = facility.facilityKey();
+                     price.fieldSize = size;
+                     price.durationMinutes = duration;
+                     price.startTime = start;
+                     price.priceVnd = (base + (peak ? base / 2 : 0)) *
+                                      duration / 60;
++                    for (auto* existing = prices.get_head(); existing; existing = existing->next) {
++                        if (facility.facilityKey() != facility.ownerId && existing->data.facilityKey() == facility.facilityKey() &&
++                            existing->data.fieldSize == size && existing->data.durationMinutes == duration) {
++                            price.priceVnd = existing->data.priceVnd;
++                            break;
++                        }
++                    }
+                     prices.push_back(price);
+                     pricesChanged = true;
+                 }
+@@ -136,7 +149,10 @@ bool VenueRepository::migrateLegacyData(std::string& error) const {
+     for (auto* node = fieldLines.get_head(); node != nullptr; node = node->next) {
+         LinkedList<std::string> parts;
+         tachTruong(node->data, parts);
+-        if (parts.size() != 6) needsMigration = true;
++        const auto* status = truongTai(parts, 4);
++        if (parts.size() != 6 && !(parts.size() == 7 && status &&
++            (*status == "ACTIVE" || *status == "INACTIVE" || *status == "MAINTENANCE")))
++            needsMigration = true;
+     }
+     for (auto* node = bookingLines.get_head(); node != nullptr; node = node->next) {
+         LinkedList<std::string> parts;
+diff --git a/src/Service/FieldService.cpp b/src/Service/FieldService.cpp
+index 973e255..48a80eb 100644
+--- a/src/Service/FieldService.cpp
++++ b/src/Service/FieldService.cpp
+@@ -94,7 +94,7 @@ bool FieldService::setFieldStatus(const std::string& requesterOwnerId,
+         return false;
+     }
+     VenueFieldRecord record{field.getFieldId(), field.getOwnerUserId(), field.getName(),
+-        static_cast<int>(field.getSize()), static_cast<int>(status), field.getRules()};
++        static_cast<int>(field.getSize()), static_cast<int>(status), field.getRules(), field.getFacilityId()};
+     return venue_service_.updateField(requesterOwnerId, record, error);
+ }
+ 
+diff --git a/src/Service/ReportService.cpp b/src/Service/ReportService.cpp
+index 622226e..09f0e34 100644
+--- a/src/Service/ReportService.cpp
++++ b/src/Service/ReportService.cpp
+@@ -107,7 +107,7 @@ bool ReportService::buildOwnerDashboard(
+     ReportDashboardMetrics& metrics,
+     LinkedList<ReportRevenueDay>& revenueByDay,
+     LinkedList<ReportBookingRecord>& recentBookings,
+-    std::string& error
++    std::string& error, const std::string& facilityId
+ ) const {
+     metrics = {};
+     revenueByDay.clear();
+@@ -121,7 +121,7 @@ bool ReportService::buildOwnerDashboard(
+     }
+ 
+     for (auto* node = fields.get_head(); node != nullptr; node = node->next) {
+-        if (node->data.ownerUserId == ownerUserId) {
++        if (node->data.ownerUserId == ownerUserId && (facilityId.empty() || node->data.facilityId == facilityId)) {
+             ++metrics.totalFields;
+         }
+     }
+@@ -169,7 +169,7 @@ bool ReportService::buildOwnerDashboard(
+     LinkedList<ReportBookingRecord> ownerBookings;
+     for (auto* node = bookings.get_head(); node != nullptr; node = node->next) {
+         const ReportBookingRecord& booking = node->data;
+-        if (booking.ownerUserId != ownerUserId) {
++        if (booking.ownerUserId != ownerUserId || (!facilityId.empty() && booking.facilityId != facilityId)) {
+             continue;
+         }
+         bool belongsToAnotherOwner = false;
+diff --git a/src/Service/SuggestionService.cpp b/src/Service/SuggestionService.cpp
+index 9e7f632..f81ca25 100644
+--- a/src/Service/SuggestionService.cpp
++++ b/src/Service/SuggestionService.cpp
+@@ -49,7 +49,7 @@ void SuggestionService::collectFromField(
+         SlotSuggestion item;
+         item.startTime = DateTime::formatMinutes(start);
+         if (DateTime::isPastSlot(request.date, item.startTime)) continue;
+-        if (!VenueRules::findPrice(prices, field.ownerId, field.size,
++        if (!VenueRules::findPrice(prices, field.facilityKey(), field.size,
+                                    request.durationMinutes, item.startTime,
+                                    item.priceVnd)) {
+             continue;
+@@ -105,9 +105,9 @@ bool SuggestionService::suggest(const SuggestionRequest& request,
+     }
+     const VenueFacilityRecord* facility = nullptr;
+     for (auto* n = facilities.get_head(); n != nullptr; n = n->next) {
+-        if (n->data.ownerId == request.ownerId) facility = &n->data;
++        if (n->data.facilityKey() == request.facilityId) facility = &n->data;
+     }
+-    if (facility == nullptr) {
++    if (facility == nullptr || !facility->active) {
+         error = "Không tìm thấy thông tin cơ sở của sân.";
+         return false;
+     }
+@@ -120,7 +120,7 @@ bool SuggestionService::suggest(const SuggestionRequest& request,
+     Candidates candidates;
+     for (auto* n = fields.get_head(); n != nullptr; n = n->next) {
+         const VenueFieldRecord& field = n->data;
+-        if (field.ownerId != request.ownerId || field.size != request.fieldSize ||
++        if (field.facilityKey() != request.facilityId || field.ownerId != facility->ownerId || field.size != request.fieldSize ||
+             field.status != 0) {
+             continue;
+         }
+diff --git a/src/Service/TournamentService.cpp b/src/Service/TournamentService.cpp
+index 75a0762..c78c422 100644
+--- a/src/Service/TournamentService.cpp
++++ b/src/Service/TournamentService.cpp
+@@ -105,9 +105,9 @@ bool TournamentService::validateSchedule(const Tournament& tournament,
+         return false;
+     }
+     const auto* facility = facilities.findIf([field](const VenueFacilityRecord& facility) {
+-        return facility.ownerId == field->ownerId;
++        return facility.facilityKey() == field->facilityKey() && facility.ownerId == field->ownerId;
+     });
+-    if (!facility) {
++    if (!facility || !facility->active) {
+         error = u8"Không tìm thấy cơ sở của sân " + field->fieldId + ".";
+         return false;
+     }
+diff --git a/src/Service/VenueBookingService.cpp b/src/Service/VenueBookingService.cpp
+index 24b1e30..b2be548 100644
+--- a/src/Service/VenueBookingService.cpp
++++ b/src/Service/VenueBookingService.cpp
+@@ -79,11 +79,11 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
+     }
+     const VenueFacilityRecord* facility = nullptr;
+     for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
+-        if (node->data.ownerId == field->ownerId) {
++        if (node->data.facilityKey() == field->facilityKey() && node->data.ownerId == field->ownerId) {
+             facility = &node->data;
+         }
+     }
+-    if (facility == nullptr) {
++    if (facility == nullptr || !facility->active) {
+         error = "Không tìm thấy cơ sở của sân.";
+         return false;
+     }
+@@ -95,7 +95,7 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
+     const int start = AvailabilityService::minutes(request.startTime);
+     const int opening = AvailabilityService::minutes(facility->openTime);
+     const int closing = AvailabilityService::minutes(facility->closeTime);
+-    if (opening < 0 || closing <= opening || start < opening || start + request.durationMinutes > closing) {
++    if (opening < 0 || closing <= opening || start < opening || start + request.durationMinutes > closing || (start - opening) % 30 != 0) {
+         error = "Khung giờ nằm ngoài giờ hoạt động của cơ sở.";
+         return false;
+     }
+@@ -105,7 +105,7 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
+         return false;
+     }
+     long long priceVnd = 0;
+-    if (!VenueRules::findPrice(prices, field->ownerId, field->size,
++    if (!VenueRules::findPrice(prices, field->facilityKey(), field->size,
+                                request.durationMinutes, request.startTime,
+                                priceVnd)) {
+         error = "Cơ sở chưa cấu hình giá cho ca đã chọn.";
+diff --git a/src/Service/VenuePricingService.cpp b/src/Service/VenuePricingService.cpp
+index e4b6765..7e60ed1 100644
+--- a/src/Service/VenuePricingService.cpp
++++ b/src/Service/VenuePricingService.cpp
+@@ -7,7 +7,7 @@ VenuePricingService::VenuePricingService(const VenueRepository& repository)
+     : repository_(repository) {}
+ 
+ bool VenuePricingService::getMatrixPrice(
+-    const std::string& ownerId,
++    const std::string& facilityId,
+     int fieldSize,
+     int durationMinutes,
+     const std::string& startTime,
+@@ -18,7 +18,7 @@ bool VenuePricingService::getMatrixPrice(
+     LinkedList<VenuePriceRecord> prices;
+     if (!repository_.loadPrices(prices, error)) return false;
+     return VenueRules::findPrice(
+-        prices, ownerId, fieldSize, durationMinutes, startTime, outPrice
++        prices, facilityId, fieldSize, durationMinutes, startTime, outPrice
+     );
+ }
+ 
+@@ -30,7 +30,7 @@ bool VenuePricingService::getPriceMatrix(
+ }
+ 
+ bool VenuePricingService::getLowestPrice(
+-    const std::string& ownerId,
++    const std::string& facilityId,
+     long long& priceVnd,
+     std::string& error
+ ) const {
+@@ -39,7 +39,7 @@ bool VenuePricingService::getLowestPrice(
+     priceVnd = 0;
+     for (auto* node = prices.get_head(); node != nullptr; node = node->next) {
+         const VenuePriceRecord& price = node->data;
+-        if (price.ownerId == ownerId &&
++        if (price.facilityKey() == facilityId &&
+             (priceVnd == 0 || price.priceVnd < priceVnd)) {
+             priceVnd = price.priceVnd;
+         }
+@@ -54,7 +54,7 @@ bool VenuePricingService::setFieldPrice(
+     const std::string& startTime,
+     long long priceVnd,
+     std::string& error,
+-    bool allStarts
++    bool allStarts, const std::string& facilityId
+ ) const {
+     error.clear();
+     if (!VenueRules::isValidFieldSize(fieldSize) ||
+@@ -70,16 +70,17 @@ bool VenuePricingService::setFieldPrice(
+         !repository_.loadPrices(prices, error)) {
+         return false;
+     }
++    const std::string target = facilityId.empty() ? requesterOwnerId : facilityId;
+     bool ownerExists = false;
+     for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
+-        ownerExists = ownerExists || node->data.ownerId == requesterOwnerId;
++        ownerExists = ownerExists || (node->data.ownerId == requesterOwnerId && node->data.facilityKey() == target);
+     }
+     if (!ownerExists) {
+         error = "Không có quyền sửa bảng giá của cơ sở này.";
+         return false;
+     }
+     const auto matchesPrice = [&](const VenuePriceRecord& price) {
+-        return price.ownerId == requesterOwnerId && price.fieldSize == fieldSize &&
++        return price.ownerId == requesterOwnerId && price.facilityKey() == target && price.fieldSize == fieldSize &&
+                price.durationMinutes == durationMinutes &&
+                (allStarts || price.startTime == startTime);
+     };
+@@ -105,7 +106,7 @@ bool VenuePricingService::setFieldPrice(
+         }
+     } else if (!updated) {
+         prices.push_back({
+-            requesterOwnerId, fieldSize, durationMinutes, startTime, priceVnd
++            requesterOwnerId, fieldSize, durationMinutes, startTime, priceVnd, target
+         });
+     }
+     return repository_.savePrices(prices, error);
+diff --git a/src/Service/VenueRules.cpp b/src/Service/VenueRules.cpp
+index 94d2484..667975e 100644
+--- a/src/Service/VenueRules.cpp
++++ b/src/Service/VenueRules.cpp
+@@ -13,14 +13,14 @@ bool VenueRules::isValidDuration(int duration) {
+ }
+ 
+ bool VenueRules::findPrice(const LinkedList<VenuePriceRecord>& prices,
+-                           const std::string& ownerId,
++                           const std::string& facilityId,
+                            int fieldSize,
+                            int duration,
+                            const std::string& startTime,
+                            long long& amount) {
+     for (auto* node = prices.get_head(); node != nullptr; node = node->next) {
+         const VenuePriceRecord& price = node->data;
+-        if (price.ownerId == ownerId && price.fieldSize == fieldSize &&
++        if (price.facilityKey() == facilityId && price.fieldSize == fieldSize &&
+             price.durationMinutes == duration && price.startTime == startTime) {
+             amount = price.priceVnd;
+             return true;
+diff --git a/src/Service/VenueService.cpp b/src/Service/VenueService.cpp
+index 81345e2..4e62da4 100644
+--- a/src/Service/VenueService.cpp
++++ b/src/Service/VenueService.cpp
+@@ -4,6 +4,25 @@ VenueService::VenueService(const VenueRepository& repository)
+     : repository_(repository), pricing_service_(repository) {}
+ 
+ bool VenueService::initializeStorage(std::string& error) const {
++    if (!repository_.recoverFacilityCreation(error)) return false;
+     if (!repository_.migrateLegacyData(error)) return false;
+-    return repository_.seedIfNeeded(error);
++    LinkedList<VenueFacilityRecord> facilities;
++    LinkedList<VenueFieldRecord> fields;
++    LinkedList<VenuePriceRecord> prices;
++    if (!repository_.loadFacilities(facilities, error) ||
++        !repository_.loadFields(fields, error) || !repository_.loadPrices(prices, error)) return false;
++    const auto valid = [&](const std::string& key, const std::string& owner) {
++        return facilities.findIf([&](const VenueFacilityRecord& f){
++            return f.facilityKey() == key && f.ownerId == owner;
++        }) != nullptr;
++    };
++    for (auto* n = fields.get_head(); n; n = n->next)
++        if (!valid(n->data.facilityKey(), n->data.ownerId)) {
++            error = "Sân tham chiếu cơ sở không tồn tại: " + n->data.fieldId; return false;
++        }
++    for (auto* n = prices.get_head(); n; n = n->next)
++        if (!valid(n->data.facilityKey(), n->data.ownerId)) {
++            error = "Bảng giá tham chiếu cơ sở không tồn tại."; return false;
++        }
++    return repository_.ensureFacilityCatalog(facilities, error) && repository_.seedIfNeeded(error);
+ }
+diff --git a/src/Service/VenueServiceManagement.cpp b/src/Service/VenueServiceManagement.cpp
+index b772cb3..1ca913d 100644
+--- a/src/Service/VenueServiceManagement.cpp
++++ b/src/Service/VenueServiceManagement.cpp
+@@ -1,7 +1,10 @@
+ #include "Service/VenueService.h"
++#include <algorithm>
+ #include "Booking/Booking.h"
+ #include "Core/DateTime.h"
+ #include "Service/VenueRules.h"
++#include "Core/IdGenerator.h"
++#include "Service/AvailabilityService.h"
+ 
+ bool VenueService::setFieldPrice(
+     const std::string& requesterOwnerId,
+@@ -10,11 +13,11 @@ bool VenueService::setFieldPrice(
+     const std::string& startTime,
+     long long priceVnd,
+     std::string& error,
+-    bool allStarts
++    bool allStarts, const std::string& facilityId
+ ) const {
+     return pricing_service_.setFieldPrice(
+         requesterOwnerId, fieldSize, durationMinutes, startTime, priceVnd,
+-        error, allStarts
++        error, allStarts, facilityId
+     );
+ }
+ bool VenueService::updateFacilityHours(
+@@ -23,29 +26,58 @@ bool VenueService::updateFacilityHours(
+     const std::string& closeTime,
+     bool allows60Minutes,
+     bool allows90Minutes,
+-    std::string& error
++    std::string& error, const std::string& facilityId
+ ) const {
+     if (requesterOwnerId.empty() || !DateTime::isValidTime(openTime) ||
+         !DateTime::isValidTime(closeTime) ||
+         DateTime::compareTime(openTime, closeTime) >= 0 ||
+-        (!allows60Minutes && !allows90Minutes)) {
++        (!allows60Minutes && !allows90Minutes) ||
++        AvailabilityService::minutes(closeTime) - AvailabilityService::minutes(openTime) <
++            (allows90Minutes ? 90 : 60)) {
+         error = "Giờ mở cửa hoặc đóng cửa không hợp lệ.";
+         return false;
+     }
+     LinkedList<VenueFacilityRecord> facilities;
+     if (!repository_.loadFacilities(facilities, error)) return false;
++    const auto target = facilityId.empty() ? requesterOwnerId : facilityId;
+     bool ownerExists = false;
+-    for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
+-        ownerExists = ownerExists || node->data.ownerId == requesterOwnerId;
+-    }
++    for (auto* node = facilities.get_head(); node != nullptr; node = node->next)
++        ownerExists = ownerExists || (node->data.ownerId == requesterOwnerId && node->data.facilityKey() == target);
+     if (!ownerExists) {
+         error = "Không có quyền thay đổi giờ hoạt động của cơ sở này.";
+         return false;
+     }
+-    return repository_.updateFacilityHours(
+-        requesterOwnerId, openTime, closeTime, allows60Minutes,
+-        allows90Minutes, error
+-    );
++    LinkedList<VenueFieldRecord> fields;
++    LinkedList<VenueBookingRecord> bookings;
++    LinkedList<Tournament> tournaments;
++    if (!repository_.loadFields(fields, error) || !repository_.loadBookings(bookings, error) ||
++        !repository_.loadTournaments(tournaments, error)) return false;
++    const auto belongs = [&](const std::string& id) {
++        return fields.findIf([&](const VenueFieldRecord& f){
++            return f.fieldId == id && f.ownerId == requesterOwnerId && f.facilityKey() == target;
++        }) != nullptr;
++    };
++    for (auto* n = bookings.get_head(); n; n = n->next) {
++        const auto& b = n->data;
++        if (belongs(b.fieldId) && !VenueRules::isCancelled(b.status) &&
++            Booking::textToStatus(b.status) != BookingStatus::COMPLETED && !DateTime::isPastDate(b.date) &&
++            (b.startTime < openTime || b.endTime > closeTime ||
++             (b.durationMinutes == 60 && !allows60Minutes) || (b.durationMinutes == 90 && !allows90Minutes))) {
++            error = "Giờ mới xung đột với lượt đặt chưa hoàn thành."; return false;
++        }
++    }
++    for (auto* n = tournaments.get_head(); n; n = n->next) {
++        const auto& t = n->data;
++        if (!belongs(t.getRequestedFieldId()) || !t.isApproved() || DateTime::isPastDate(t.getEndDate())) continue;
++        int start = 0, end = 0;
++        if (!AvailabilityService::parseInterval(t.getTimeSlot(), start, end) ||
++            start < AvailabilityService::minutes(openTime) || end > AvailabilityService::minutes(closeTime)) {
++            error = "Giờ mới xung đột với giải đấu đã duyệt."; return false;
++        }
++    }
++    if (!repository_.updateFacilityHours(target, openTime, closeTime, allows60Minutes, allows90Minutes, error))
++        return false;
++    return repository_.seedIfNeeded(error);
+ }
+ bool VenueService::createField(
+     const std::string& requesterOwnerId,
+@@ -67,7 +99,7 @@ bool VenueService::createField(
+     }
+     bool ownerExists = false;
+     for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
+-        ownerExists = ownerExists || node->data.ownerId == requesterOwnerId;
++        ownerExists = ownerExists || (node->data.ownerId == requesterOwnerId && node->data.facilityKey() == field.facilityKey() && node->data.active);
+     }
+     for (auto* node = fields.get_head(); node != nullptr; node = node->next) {
+         if (node->data.fieldId == field.fieldId) {
+@@ -121,7 +153,12 @@ bool VenueService::updateField(
+                     !DateTime::isPastDate(t.getEndDate())) { error = "Field has active tournaments"; return false; }
+             }
+         }
++        if (!field.facilityId.empty() && field.facilityKey() != current->facilityKey()) {
++            error = "Không thể chuyển sân sang cơ sở khác."; return false;
++        }
++        const auto originalFacility = current->facilityKey();
+         *current = field;
++        current->facilityId = originalFacility;
+         return repository_.saveFields(fields, error) &&
+                repository_.seedIfNeeded(error);
+     }
+@@ -169,3 +206,130 @@ bool VenueService::deleteField(
+     });
+     return repository_.saveFields(fields, error);
+ }
++
++// LÝ DO CHỌN: sinh mã sân trên toàn hệ thống; mã không phụ thuộc tên cơ sở.
++namespace {
++bool appendFacilityFields(LinkedList<VenueFieldRecord>& fields,
++                          const VenueFacilityRecord& facility, int size, int count,
++                          const std::string& rules, LinkedList<std::string>& ids,
++                          std::string& error) {
++    if (!VenueRules::isValidFieldSize(size) || count < 0 || count > 100) {
++        error = "Số lượng mỗi loại sân phải từ 0 đến 100."; return false;
++    }
++    IdGenerator gen("S" + std::to_string(size) + "-", 2);
++    for (auto* n = fields.get_head(); n; n = n->next) gen.observe(n->data.fieldId);
++    for (int i = 0; i < count; ++i) {
++        const auto id = gen.next();
++        fields.push_back({id, facility.ownerId, "Sân " + id, size, 0, rules, facility.facilityKey()});
++        ids.push_back(id);
++    }
++    return true;
++}
++}
++
++bool VenueService::createFacility(const std::string& owner, VenueFacilityRecord facility,
++                                  const int (&counts)[3], const long long (&rates)[3],
++                                  const std::string& rules, std::string& outId,
++                                  LinkedList<std::string>& outFields, std::string& error) const {
++    outId.clear(); outFields.clear();
++    const int opening = AvailabilityService::minutes(facility.openTime);
++    const int closing = AvailabilityService::minutes(facility.closeTime);
++    if (owner.empty() || facility.name.find_first_not_of(" \t\r\n") == std::string::npos ||
++        facility.address.find_first_not_of(" \t\r\n") == std::string::npos ||
++        facility.phone.size() < 9 || facility.phone.size() > 15 ||
++        !std::all_of(facility.phone.begin(), facility.phone.end(), [](char c){ return c >= '0' && c <= '9'; }) ||
++        facility.name.find_first_of("|\r\n") != std::string::npos ||
++        facility.address.find_first_of("|\r\n") != std::string::npos || opening < 0 || closing <= opening ||
++        (!facility.allows60Minutes && !facility.allows90Minutes) ||
++        closing - opening < (facility.allows90Minutes ? 90 : 60)) {
++        error = "Tên, địa chỉ, liên hệ hoặc giờ hoạt động chưa hợp lệ."; return false;
++    }
++    int total = 0;
++    for (int i = 0; i < 3; ++i) {
++        if (counts[i] < 0 || counts[i] > 100 || rates[i] <= 0 || rates[i] > 100000000) {
++            error = "Số lượng hoặc giá thuê không hợp lệ."; return false;
++        }
++        total += counts[i];
++    }
++    if (total == 0) { error = "Cần ít nhất một sân."; return false; }
++    LinkedList<VenueFacilityRecord> facilities;
++    LinkedList<VenueFieldRecord> oldFields;
++    LinkedList<VenuePriceRecord> oldPrices;
++    if (!repository_.loadFacilities(facilities, error) ||
++        !repository_.loadFields(oldFields, error) || !repository_.loadPrices(oldPrices, error)) return false;
++    if (!facilities.findIf([&](const VenueFacilityRecord& f){ return f.ownerId == owner; })) {
++        error = "Không xác định được chủ sân."; return false;
++    }
++    IdGenerator gen("CS-", 6);
++    for (auto* n = facilities.get_head(); n; n = n->next) gen.observe(n->data.facilityKey());
++    facility.facilityId = gen.next(); facility.ownerId = owner; facility.active = true;
++    LinkedList<VenueFieldRecord> fields = oldFields;
++    LinkedList<VenuePriceRecord> prices = oldPrices;
++    LinkedList<std::string> ids;
++    const int sizes[] = {5, 7, 11};
++    for (int i = 0; i < 3; ++i) {
++        if (!appendFacilityFields(fields, facility, sizes[i], counts[i], rules, ids, error)) return false;
++        // LÝ DO CHỌN: giá cơ sở được khai báo ngay cả cho loại sân thêm sau này.
++        for (int duration : {60, 90})
++            for (int start = opening; start + duration <= closing; start += 30)
++                prices.push_back({owner, sizes[i], duration, DateTime::formatMinutes(start),
++                                  rates[i] * duration / 60, facility.facilityId});
++    }
++    facilities.push_back(facility);
++    if (!repository_.commitFacilityCreation(facilities, fields, prices, error)) return false;
++    outId = facility.facilityId; outFields = std::move(ids);
++    return true;
++}
++
++bool VenueService::addFields(const std::string& owner, const std::string& facilityId,
++                            int size, int count, const std::string& rules,
++                            LinkedList<std::string>& outFields, std::string& error) const {
++    outFields.clear();
++    LinkedList<VenueFacilityRecord> facilities;
++    LinkedList<VenueFieldRecord> fields;
++    if (!repository_.loadFacilities(facilities, error) || !repository_.loadFields(fields, error)) return false;
++    const auto* f = facilities.findIf([&](const VenueFacilityRecord& r){
++        return r.facilityKey() == facilityId && r.ownerId == owner && r.active;
++    });
++    if (!f || count <= 0) { error = "Cơ sở không hoạt động, không thuộc quyền quản lý hoặc số sân không hợp lệ."; return false; }
++    LinkedList<std::string> ids;
++    if (!appendFacilityFields(fields, *f, size, count, rules, ids, error)) return false;
++    if (!repository_.saveFields(fields, error)) return false;
++    outFields = std::move(ids);
++    return true;
++}
++
++bool VenueService::setFacilityActive(const std::string& owner, const std::string& facilityId,
++                                    bool active, std::string& error) const {
++    LinkedList<VenueFacilityRecord> facilities;
++    if (!repository_.loadFacilities(facilities, error)) return false;
++    auto* facility = facilities.findIf([&](const VenueFacilityRecord& r){
++        return r.facilityKey() == facilityId && r.ownerId == owner;
++    });
++    if (!facility) { error = "Không có quyền quản lý cơ sở."; return false; }
++    if (!active) {
++        LinkedList<VenueFieldRecord> fields;
++        LinkedList<VenueBookingRecord> bookings;
++        LinkedList<Tournament> tournaments;
++        if (!repository_.loadFields(fields, error) || !repository_.loadBookings(bookings, error) ||
++            !repository_.loadTournaments(tournaments, error)) return false;
++        const auto belongs = [&](const std::string& fieldId) {
++            return fields.findIf([&](const VenueFieldRecord& f){
++                return f.fieldId == fieldId && f.ownerId == owner && f.facilityKey() == facilityId;
++            }) != nullptr;
++        };
++        for (auto* n = bookings.get_head(); n; n = n->next)
++            if (belongs(n->data.fieldId) && !VenueRules::isCancelled(n->data.status) &&
++                Booking::textToStatus(n->data.status) != BookingStatus::COMPLETED &&
++                !DateTime::isPastDate(n->data.date)) {
++                error = "Cơ sở còn lượt đặt chưa hoàn thành. Hãy xử lý lịch trước."; return false;
++            }
++        for (auto* n = tournaments.get_head(); n; n = n->next)
++            if (belongs(n->data.getRequestedFieldId()) && n->data.isApproved() &&
++                !DateTime::isPastDate(n->data.getEndDate())) {
++                error = "Cơ sở còn giải đấu đã duyệt."; return false;
++            }
++    }
++    facility->active = active;
++    return repository_.saveFacilities(facilities, error);
++}
+diff --git a/src/Service/VenueServiceQueries.cpp b/src/Service/VenueServiceQueries.cpp
+index cb6552c..234f7d5 100644
+--- a/src/Service/VenueServiceQueries.cpp
++++ b/src/Service/VenueServiceQueries.cpp
+@@ -4,19 +4,19 @@
+ #include "Service/AvailabilityService.h"
+ #include "Service/VenueRules.h"
+ 
+-int VenueService::getFacilitySlotDuration(const std::string& ownerId, std::string& error) const {
++int VenueService::getFacilitySlotDuration(const std::string& facilityId, std::string& error) const {
+     LinkedList<VenueFacilityRecord> facilities;
+     if (!getFacilities(facilities, error)) return 0;
+     for (auto* n = facilities.get_head(); n != nullptr; n = n->next) {
+-        if (n->data.ownerId == ownerId) {
++        if (n->data.facilityKey() == facilityId) {
+             return n->data.allows90Minutes ? 90 : (n->data.allows60Minutes ? 60 : 0);
+         }
+     }
+     return 0;
+ }
+-bool VenueService::getFacilitySlots(const std::string& ownerId,
++bool VenueService::getFacilitySlots(const std::string& facilityId,
+                                     LinkedList<VenueSlotRecord>& outSlots,
+-                                    std::string& error) const {
++                                    std::string& error, int duration) const {
+     outSlots.clear();
+     LinkedList<VenueFacilityRecord> facilities;
+     if (!getFacilities(facilities, error)) return false;
+@@ -24,10 +24,12 @@ bool VenueService::getFacilitySlots(const std::string& ownerId,
+     std::string openTime, closeTime;
+     int dur = 0;
+     for (auto* n = facilities.get_head(); n != nullptr; n = n->next) {
+-        if (n->data.ownerId == ownerId) {
++        if (n->data.facilityKey() == facilityId) {
+             openTime = n->data.openTime;
+             closeTime = n->data.closeTime;
+-            dur = n->data.allows90Minutes ? 90 : (n->data.allows60Minutes ? 60 : 0);
++            dur = duration == 0 ? (n->data.allows90Minutes ? 90 : (n->data.allows60Minutes ? 60 : 0)) : duration;
++            if ((dur == 60 && !n->data.allows60Minutes) || (dur == 90 && !n->data.allows90Minutes) ||
++                (dur != 60 && dur != 90)) dur = 0;
+             break;
+         }
+     }
+@@ -41,9 +43,9 @@ bool VenueService::getFacilitySlots(const std::string& ownerId,
+     // LÝ DO CHỌN: Khử trùng giờ và duyệt theo thứ tự khóa; chèn O(log n), xuất O(n).
+     AVLTree<std::string, bool> starts;
+     for (auto* n = prices.get_head(); n != nullptr; n = n->next) {
+-        if (n->data.ownerId != ownerId || n->data.durationMinutes != dur) continue;
++        if (n->data.facilityKey() != facilityId || n->data.durationMinutes != dur) continue;
+         int s = AvailabilityService::minutes(n->data.startTime);
+-        if (s >= op && s + dur <= cl) starts.insert(n->data.startTime, true);
++        if (s >= op && s + dur <= cl && (s-op)%30 == 0) starts.insert(n->data.startTime, true);
+     }
+     starts.forEachInOrder(
+         [&outSlots, dur](const AVLTree<std::string, bool>::Entry& item) {
+@@ -56,11 +58,11 @@ bool VenueService::getFacilitySlots(const std::string& ownerId,
+         });
+     return true;
+ }
+-bool VenueService::getMatrixPrice(const std::string& ownerId, int fieldSize,
++bool VenueService::getMatrixPrice(const std::string& facilityId, int fieldSize,
+                                   int durationMinutes, const std::string& startTime,
+                                   long long& outPrice, std::string& error) const {
+     return pricing_service_.getMatrixPrice(
+-        ownerId, fieldSize, durationMinutes, startTime, outPrice, error
++        facilityId, fieldSize, durationMinutes, startTime, outPrice, error
+     );
+ }
+ bool VenueService::getPriceMatrix(
+@@ -88,14 +90,14 @@ bool VenueService::getFacilities(
+     return repository_.loadFacilities(facilities, error);
+ }
+ bool VenueService::getLowestPrice(
+-    const std::string& ownerId,
++    const std::string& facilityId,
+     long long& priceVnd,
+     std::string& error
+ ) const {
+-    return pricing_service_.getLowestPrice(ownerId, priceVnd, error);
++    return pricing_service_.getLowestPrice(facilityId, priceVnd, error);
+ }
+ bool VenueService::getFields(
+-    const std::string& ownerId,
++    const std::string& facilityId,
+     int fieldSize,
+     bool includeUnavailable,
+     LinkedList<VenueFieldRecord>& fields,
+@@ -107,19 +109,18 @@ bool VenueService::getFields(
+         !repository_.loadFacilities(facilities, error)) {
+         return false;
+     }
+-    bool ownerExists = false;
+-    for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
+-        ownerExists = ownerExists || node->data.ownerId == ownerId;
+-    }
++    const auto* facility = facilities.findIf([&](const VenueFacilityRecord& f){ return f.facilityKey() == facilityId; });
++    bool ownerExists = facility != nullptr;
+     if (!ownerExists) {
+         error = "Không tìm thấy cơ sở của chủ sân.";
+         return false;
+     }
+ 
+     fields.clear();
++    if (!includeUnavailable && !facility->active) return true;
+     for (auto* node = allFields.get_head(); node != nullptr; node = node->next) {
+         const VenueFieldRecord& field = node->data;
+-        if (field.ownerId == ownerId &&
++        if (field.facilityKey() == facilityId && field.ownerId == facility->ownerId &&
+             (fieldSize == 0 || field.size == fieldSize) &&
+             (includeUnavailable || field.status == 0)) {
+             fields.push_back(field);
+@@ -173,11 +174,11 @@ bool VenueService::getSlots(
+     }
+     const VenueFacilityRecord* facility = nullptr;
+     for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
+-        if (node->data.ownerId == field->ownerId) {
++        if (node->data.facilityKey() == field->facilityKey() && node->data.ownerId == field->ownerId) {
+             facility = &node->data;
+         }
+     }
+-    if (facility == nullptr) {
++    if (facility == nullptr || (!facility->active && !allowPastDate)) {
+         error = "Không tìm thấy thông tin cơ sở của sân.";
+         return false;
+     }
+@@ -204,13 +205,13 @@ bool VenueService::getSlots(
+         VenueSlotRecord slot;
+         slot.startTime = DateTime::formatMinutes(start);
+         slot.endTime = DateTime::formatMinutes(start + durationMinutes);
+-        if (!VenueRules::findPrice(prices, field->ownerId, field->size,
++        if (!VenueRules::findPrice(prices, field->facilityKey(), field->size,
+                                    durationMinutes, slot.startTime,
+                                    slot.priceVnd)) {
+             continue;
+         }
+         slot.past = DateTime::isPastSlot(date, slot.startTime);
+-        slot.available = !slot.past;
++        slot.available = facility->active && !slot.past;
+         bool conflict = false;
+         if (!repository_.checkScheduleConflict(
+                 fieldId, isoDate, start,
+diff --git a/src/features/Field/Field.cpp b/src/features/Field/Field.cpp
+index 6c36457..558701e 100644
+--- a/src/features/Field/Field.cpp
++++ b/src/features/Field/Field.cpp
+@@ -4,13 +4,15 @@ Field::Field(const std::string& fieldId, const std::string& ownerUserId,
+              const std::string& name, FieldSize size,
+              long long baseHourlyRateVnd, const std::string& rules,
+              const std::string& openTime, const std::string& closeTime,
+-             FieldStatus status)
+-    : field_id_(fieldId), owner_user_id_(ownerUserId), name_(name),
++             FieldStatus status, const std::string& facilityId)
++    : field_id_(fieldId), owner_user_id_(ownerUserId),
++      facility_id_(facilityId.empty() ? ownerUserId : facilityId), name_(name),
+       size_(size), base_hourly_rate_vnd_(baseHourlyRateVnd), rules_(rules),
+       open_time_(openTime), close_time_(closeTime), status_(status) {}
+ 
+ const std::string& Field::getFieldId() const { return field_id_; }
+ const std::string& Field::getOwnerUserId() const { return owner_user_id_; }
++const std::string& Field::getFacilityId() const { return facility_id_; }
+ const std::string& Field::getName() const { return name_; }
+ FieldSize Field::getSize() const { return size_; }
+ long long Field::getBaseHourlyRateVnd() const { return base_hourly_rate_vnd_; }
+diff --git a/tests/test_facade.cpp b/tests/test_facade.cpp
+index 819bf2e..b62a2d8 100644
+--- a/tests/test_facade.cpp
++++ b/tests/test_facade.cpp
+@@ -112,6 +112,54 @@ int main() {
+     assert(facade.huyDonDat(ids.get_head()->data, newPhone).ok);
+     assert(facade.capNhatThongTinUser(newPhone, oldName, oldPhone).ok);
+ 
++    // Cơ sở mới và cơ sở mặc định phải tách hoàn toàn ở API mà GUI sử dụng.
++    assert(facade.dangNhap("0901234567", "123456").ok);
++    const auto defaultId = facade.getCoSoDangChon();
++    assert(!defaultId.empty());
++    const auto old = facade.getDanhSachSanBongCuaChuSan().size();
++    VenueFacilityRecord facility;
++    facility.name = "Cơ sở kiểm thử"; facility.address = "Đà Nẵng"; facility.phone = "0901234567";
++    facility.openTime = "08:00"; facility.closeTime = "20:00";
++    const int counts[] = {1, 1, 0};
++    const long long rates[] = {180000, 280000, 480000};
++    std::vector<std::string> codes;
++    assert(facade.taoCumSan(facility, counts, rates, "Test", codes).ok);
++    assert(codes.size() == 2);
++    const auto newId = facade.getCoSoDangChon();
++    assert(newId != defaultId);
++    assert(facade.getDanhSachSanBongCuaChuSan().size() == 2);
++    assert(facade.getGiaMaTran("10:00 - 11:00", 5) == 180000);
++    assert(facade.chonCoSo(defaultId));
++    assert(facade.getDanhSachSanBongCuaChuSan().size() == old);
++    assert(facade.chonCoSo(newId));
++    std::vector<std::string> extra;
++    assert(facade.taoNhieuSan(11, 1, "", extra).ok);
++    assert(facade.getDanhSachSanBongCuaChuSan().size() == 3);
++    assert(facade.getBaoCaoDashboard(metrics, doanhThuTheoNgay, luotDatGanDay, err, newId));
++    assert(metrics.totalFields == 3);
++    assert(!facade.chonCoSo("invalid"));
++    assert(facade.getCoSoDangChon() == newId);
++    assert(facade.dangNhap("0909876543", "123456").ok);
++    assert(facade.getCoSoDangChon().empty());
++    assert(!facade.chonCoSo(newId));
++    VenueBookingRequest clusterRequest;
++    clusterRequest.customerId = "US02"; clusterRequest.customerName = oldName;
++    clusterRequest.customerPhone = oldPhone; clusterRequest.fieldId = codes.front();
++    clusterRequest.date = TestDates::isoAfterDays(2);
++    clusterRequest.startTime = "10:00"; clusterRequest.durationMinutes = 60;
++    std::string newBooking;
++    assert(facade.datSanTheoKhungGio(clusterRequest, newBooking, err));
++    assert(facade.dangNhap("0901234567", "123456").ok);
++    const auto filtered = facade.getLichSuDatCuaKhachCuaChuSan(oldPhone, newId);
++    assert(std::any_of(filtered.begin(), filtered.end(), [&](const auto& booking){
++        return booking.maDon == newBooking && booking.facilityId == newId;
++    }));
++    const auto defaultHistory = facade.getLichSuDatCuaKhachCuaChuSan(oldPhone, defaultId);
++    assert(std::none_of(defaultHistory.begin(), defaultHistory.end(), [&](const auto& booking){
++        return booking.maDon == newBooking;
++    }));
++    std::cout << "[PASS] Facade multi-facility selection, quick create, booking, report and customer history.\n";
++
+     std::cout << ">>> ALL TASK 10 FACADE TESTS PASSED! <<<" << std::endl;
+     return 0;
+ }
+diff --git a/tests/test_multi_facility.cpp b/tests/test_multi_facility.cpp
+new file mode 100644
+index 0000000..4ba7451
+--- /dev/null
++++ b/tests/test_multi_facility.cpp
+@@ -0,0 +1,126 @@
++#include <cassert>
++#include <iostream>
++#include <filesystem>
++#include "Storage/FileManager.h"
++#include "Repository/VenueRepository.h"
++#include "Repository/ReportRepository.h"
++#include "Service/VenueService.h"
++#include "Service/SuggestionService.h"
++#include "Service/ReportService.h"
++#include "test_date_helpers.h"
++
++int main() {
++    FileManager fm;
++    VenueRepository repo(fm);
++    VenueService service(repo);
++    std::string err;
++    auto check = [&](bool ok) { if (!ok) std::cerr << err << '\n'; assert(ok); };
++    check(service.initializeStorage(err));
++    LinkedList<VenueFieldRecord> oldFields, fields;
++    LinkedList<VenueBookingRecord> oldBookings, bookings;
++    check(repo.loadFields(oldFields, err)); check(repo.loadBookings(oldBookings, err));
++    for (auto* n = oldFields.get_head(); n; n = n->next) assert(n->data.facilityKey() == n->data.ownerId);
++
++    VenueFacilityRecord f;
++    f.name = "Cơ sở mới 1"; f.address = "Đà Nẵng"; f.phone = "0901234567";
++    f.openTime = "08:00"; f.closeTime = "20:00";
++    const int counts[] = {2, 1, 1};
++    const int none[] = {0, 0, 0};
++    const long long rates[] = {150000, 250000, 450000};
++    std::string a, b;
++    LinkedList<std::string> aFields, bFields;
++    assert(!service.createFacility("US01", f, none, rates, "", a, aFields, err));
++    check(service.createFacility("US01", f, counts, rates, "Quy định A", a, aFields, err));
++    assert(a != "US01" && aFields.size() == 4);
++    f.name = "Cơ sở mới 2"; f.openTime = "10:00"; f.closeTime = "21:00";
++    const long long ratesB[] = {350000, 450000, 550000};
++    check(service.createFacility("US01", f, counts, ratesB, "Quy định B", b, bFields, err));
++    assert(b != a && bFields.size() == 4);
++    auto fieldA = aFields.get_head()->data, fieldB = bFields.get_head()->data;
++    assert(fieldA != fieldB);
++    check(service.getFields(a, 0, true, fields, err)); assert(fields.size() == 4);
++    for (auto* n = fields.get_head(); n; n = n->next) assert(n->data.facilityKey() == a && n->data.ownerId == "US01");
++    check(service.getFields(b, 0, true, fields, err)); assert(fields.size() == 4);
++    LinkedList<std::string> created;
++    assert(!service.addFields("US09", a, 5, 1, "", created, err));
++    check(service.addFields("US01", a, 5, 1, "", created, err));
++    check(service.getFields(a, 0, true, fields, err)); assert(fields.size() == 5);
++    check(service.getFields(b, 0, true, fields, err)); assert(fields.size() == 4);
++
++    long long pA = 0, pB = 0;
++    check(service.getMatrixPrice(a, 5, 60, "10:00", pA, err));
++    check(service.getMatrixPrice(b, 5, 60, "10:00", pB, err));
++    assert(pA == 150000 && pB == 350000);
++    assert(!service.setFieldPrice("US09", 5, 60, "10:00", 1, err, false, a));
++    check(service.setFieldPrice("US01", 5, 60, "10:00", 190000, err, false, a));
++    check(service.getMatrixPrice(a, 5, 60, "10:00", pA, err));
++    check(service.getMatrixPrice(b, 5, 60, "10:00", pB, err));
++    assert(pA == 190000 && pB == 350000);
++    assert(!service.updateFacilityHours("US09", "07:00", "20:00", true, true, err, a));
++    check(service.updateFacilityHours("US01", "07:00", "20:00", true, true, err, a));
++    LinkedList<VenueSlotRecord> slots;
++    check(service.getFacilitySlots(a, slots, err, 60)); assert(slots.get_head()->data.startTime == "07:00");
++    check(service.getFacilitySlots(b, slots, err, 60)); assert(slots.get_head()->data.startTime == "10:00");
++
++    VenueBookingRequest req;
++    req.customerId = "US02"; req.customerName = "Khách"; req.customerPhone = "0909876543";
++    req.date = TestDates::isoAfterDays(2); req.startTime = "10:00"; req.durationMinutes = 60;
++    req.fieldId = fieldA;
++    std::string bookingA, bookingB;
++    check(service.createBooking(req, bookingA, err)); req.fieldId = fieldB;
++    check(service.createBooking(req, bookingB, err));
++    assert(bookingA != bookingB);
++    std::string rejected;
++    assert(!service.createBooking(req, rejected, err));
++    assert(!service.setFacilityActive("US01", b, false, err));
++    assert(!service.updateFacilityHours("US01", "11:00", "21:00", true, true, err, b));
++
++    SuggestionService suggestions(repo); LinkedList<SlotSuggestion> result;
++    SuggestionRequest sr{a, fieldA, 5, req.date, "10:00", 60};
++    check(suggestions.suggest(sr, result, err));
++    check(service.getFields(a, 5, false, fields, err));
++    for (auto* n = result.get_head(); n; n = n->next)
++        assert(fields.findIf([&](const VenueFieldRecord& f){ return f.fieldId == n->data.fieldId; }));
++
++    ReportRepository reports(repo); ReportService report(reports);
++    ReportDashboardMetrics total, onlyA, onlyB;
++    LinkedList<ReportRevenueDay> days; LinkedList<ReportBookingRecord> recent;
++    check(report.buildOwnerDashboard("US01", total, days, recent, err));
++    check(report.buildOwnerDashboard("US01", onlyA, days, recent, err, a));
++    check(report.buildOwnerDashboard("US01", onlyB, days, recent, err, b));
++    assert(onlyA.totalFields == 5 && onlyB.totalFields == 4 && total.totalFields >= 9);
++
++    check(repo.loadBookings(bookings, err));
++    assert(bookings.size() == oldBookings.size() + 2);
++    bookings.forEach([&](VenueBookingRecord& booking) {
++        if (booking.bookingId == bookingA || booking.bookingId == bookingB) booking.status = "CANCELLED";
++    });
++    check(repo.saveBookings(bookings, err));
++    assert(!service.setFacilityActive("US09", b, false, err));
++    check(service.setFacilityActive("US01", b, false, err));
++    check(service.getFields(b, 0, false, fields, err)); assert(fields.isEmpty());
++    check(service.getFields(b, 0, true, fields, err)); assert(fields.size() == 4);
++    assert(!service.createBooking(req, rejected, err));
++    VenueRepository reopened(fm); VenueService restarted(reopened);
++    check(restarted.initializeStorage(err)); check(restarted.initializeStorage(err));
++    check(restarted.getFields(a, 0, true, fields, err)); assert(fields.size() == 5);
++    check(restarted.getFields(b, 0, true, fields, err)); assert(fields.size() == 4);
++    check(reopened.loadBookings(bookings, err)); assert(bookings.size() == oldBookings.size() + 2);
++    check(restarted.setFacilityActive("US01", b, true, err));
++    check(restarted.getFields(b, 0, false, fields, err)); assert(fields.size() == 4);
++    assert(!std::filesystem::exists("data/facility-create.pending"));
++    // Mô phỏng mất điện giữa các lần ghi, lần khởi động kế tiếp phục hồi đủ ba file.
++    LinkedList<std::string> marker;
++    for (const std::string path : {"data/fields.txt", "data/prices.txt", "data/facilities.txt"}) {
++        check(fm.backupFile(path, path + ".facility-create.bak", err));
++        marker.push_back("1");
++    }
++    check(fm.writeAllLines("data/facility-create.pending", marker, err));
++    LinkedList<std::string> broken; broken.push_back("invalid");
++    check(fm.writeAllLines("data/fields.txt", broken, err));
++    check(restarted.initializeStorage(err));
++    check(restarted.getFields(a, 0, true, fields, err)); assert(fields.size() == 5);
++    check(restarted.getFields(b, 0, true, fields, err)); assert(fields.size() == 4);
++    assert(!std::filesystem::exists("data/facility-create.pending"));
++    std::cout << "PASS: multi-facility, authorization, price/hour isolation, booking, report, history and restart\n";
++}

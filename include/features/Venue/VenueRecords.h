@@ -13,6 +13,10 @@ struct VenueFacilityRecord {
     std::string closeTime;
     bool allows60Minutes = true;
     bool allows90Minutes = true;
+    // LÝ DO CHỌN: mã chủ cũ là khóa cơ sở mặc định; mã CS-* dành cho cơ sở mới.
+    std::string facilityId{};
+    bool active = true;
+    const std::string& facilityKey() const { return facilityId.empty() ? ownerId : facilityId; }
 };
 
 struct VenueFieldRecord {
@@ -22,6 +26,8 @@ struct VenueFieldRecord {
     int size = 5;
     int status = 0;
     std::string rules;
+    std::string facilityId{};
+    const std::string& facilityKey() const { return facilityId.empty() ? ownerId : facilityId; }
 };
 
 struct VenuePriceRecord {
@@ -30,6 +36,8 @@ struct VenuePriceRecord {
     int durationMinutes = 60;
     std::string startTime;
     long long priceVnd = 0;
+    std::string facilityId{};
+    const std::string& facilityKey() const { return facilityId.empty() ? ownerId : facilityId; }
 };
 
 struct VenueBookingRecord {

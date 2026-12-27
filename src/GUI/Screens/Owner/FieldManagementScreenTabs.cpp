@@ -10,6 +10,7 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/ComboRadio.h"
 #include "GUI/Widgets/InputFields.h"
 #include "GUI/Widgets/Modal.h"
@@ -25,7 +26,7 @@ void FieldManagementScreen::renderTabKhungGio() {
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
-        std::vector<std::string> dsBuoc = {u8"60 phút / trận", u8"90 phút / trận"};
+
         if (ImGui::BeginTable(
                 "##operating_hours_layout",
                 2,
@@ -39,12 +40,12 @@ void FieldManagementScreen::renderTabKhungGio() {
 
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            Widgets::Combo(u8"Thời lượng mỗi ca:", "combo_buoc_gio", buocThoiLuongIdx_, dsBuoc);
+            ImGui::Checkbox(u8"Ca 60 phút", &cho60_);
+            ImGui::Checkbox(u8"Ca 90 phút", &cho90_);
             ImGui::TableSetColumnIndex(1);
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetTextLineHeightWithSpacing());
             if (Widgets::NutChinh(u8"Sinh khung giờ tự động", ImVec2(220.0f, 36.0f))) {
-            int buoc = (buocThoiLuongIdx_ == 0) ? 60 : 90;
-            auto kq = GUI::App::Facade::getInstance().sinhKhungGioTuDong(gioMoCua_, gioDongCua_, buoc);
+            auto kq = GUI::App::Facade::getInstance().sinhKhungGioTuDong(gioMoCua_, gioDongCua_, cho60_ && cho90_ ? 0 : (cho60_ ? 60 : (cho90_ ? 90 : -1)));
             if (kq.ok) {
                 reloadViewModel();
             } else if (!kq.loi.empty()) {
@@ -70,18 +71,19 @@ void FieldManagementScreen::renderTabKhungGio() {
             ImGui::TableHeadersRow();
 
             for (const auto& kg : danhSachKhungGio_) {
-                ImGui::TableNextRow();
+                ImGui::TableNextRow(ImGuiTableRowFlags_None, 44);
 
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(kg.id.c_str());
+                Widgets::TextCell(kg.id.c_str());
 
                 ImGui::TableSetColumnIndex(1);
-                ImGui::TextUnformatted(kg.batDau.c_str());
+                Widgets::TextCell(kg.batDau.c_str());
 
                 ImGui::TableSetColumnIndex(2);
-                ImGui::TextUnformatted(kg.ketThuc.c_str());
+                Widgets::TextCell(kg.ketThuc.c_str());
 
                 ImGui::TableSetColumnIndex(3);
+                Widgets::CanGiuaHang(24);
                 if (kg.laGioVang) {
                     Widgets::BadgeNoiBat(u8"Giờ vàng");
                 } else {
@@ -111,27 +113,38 @@ void FieldManagementScreen::renderTabGiaThueMaTran() {
                                 ImGuiTableFlags_RowBg |
                                 ImGuiTableFlags_SizingStretchSame;
 
-        if (ImGui::BeginTable("##tbl_pricing_matrix", 4, flags)) {
+        const float priceCol = std::max(178.0f, 100.0f + 2 * ImGui::GetFrameHeight());
+        const float minWidth = 150 + 3 * priceCol + 8 * ImGui::GetStyle().CellPadding.x;
+        const bool scroll = ImGui::GetContentRegionAvail().x < minWidth;
+        if (scroll) {
+            flags |= ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY;
+            ImGui::TextDisabled(u8"Cuộn ngang để xem đủ bảng giá.");
+        }
+        if (ImGui::BeginTable("##tbl_pricing_matrix", 4, flags,
+                ImVec2(0, scroll ? std::min(460.0f, 48.0f * (danhSachKhungGio_.size() + 1)) : 0),
+                scroll ? minWidth : 0)) {
             ImGui::TableSetupColumn(u8"Khung giờ", ImGuiTableColumnFlags_WidthFixed, 150.0f);
-            ImGui::TableSetupColumn(u8"Sân 5 người (VNĐ)", ImGuiTableColumnFlags_WidthStretch);
-            ImGui::TableSetupColumn(u8"Sân 7 người (VNĐ)", ImGuiTableColumnFlags_WidthStretch);
-            ImGui::TableSetupColumn(u8"Sân 11 người (VNĐ)", ImGuiTableColumnFlags_WidthStretch);
+            const auto priceFlag = scroll ? ImGuiTableColumnFlags_WidthFixed : ImGuiTableColumnFlags_WidthStretch;
+            ImGui::TableSetupColumn(u8"Sân 5 người (VNĐ)", priceFlag, scroll ? priceCol : 1);
+            ImGui::TableSetupColumn(u8"Sân 7 người (VNĐ)", priceFlag, scroll ? priceCol : 1);
+            ImGui::TableSetupColumn(u8"Sân 11 người (VNĐ)", priceFlag, scroll ? priceCol : 1);
+            if (scroll) ImGui::TableSetupScrollFreeze(1, 1);
             ImGui::TableHeadersRow();
 
             for (size_t r = 0; r < danhSachKhungGio_.size(); ++r) {
                 const auto& kg = danhSachKhungGio_[r];
                 std::string kgStr = kg.batDau + " - " + kg.ketThuc;
 
-                ImGui::TableNextRow();
+                ImGui::TableNextRow(ImGuiTableRowFlags_None, 44);
 
                 // Cột Khung giờ
                 ImGui::TableSetColumnIndex(0);
                 if (kg.laGioVang) {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.78f, 0.45f, 0.05f, 1.0f));
-                    ImGui::Text("%s [Vàng]", kgStr.c_str());
+                    Widgets::TextCell((kgStr + u8" [Vàng]").c_str());
                     ImGui::PopStyleColor();
                 } else {
-                    ImGui::TextUnformatted(kgStr.c_str());
+                    Widgets::TextCell(kgStr.c_str());
                 }
 
                 // Cột giá sân 5, 7, 11
@@ -153,6 +166,7 @@ void FieldManagementScreen::renderTabGiaThueMaTran() {
                         ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(1.0f, 0.96f, 0.85f, 1.0f));
                     }
 
+                    Widgets::CanGiuaHang(ImGui::GetFrameHeight());
                     if (Widgets::InputInt(nullptr, inputId.c_str(), giaTam, nullptr, 10000, 50000)) {
                         if (giaTam >= 50000) {
                             giaChoLuu_[priceKey] = giaTam;
@@ -175,6 +189,7 @@ void FieldManagementScreen::renderTabGiaThueMaTran() {
             ImGui::PopStyleColor();
         }
         if (Widgets::NutChinh(u8"Lưu cấu hình biểu giá", ImVec2(200.0f, 36.0f))) {
+            loiGiaThue_.clear();
             std::map<int, int> allTypePrices;
             for (const auto& pending : giaChoLuu_) {
                 const bool applyAll = apDungTatCaCungLoai_;

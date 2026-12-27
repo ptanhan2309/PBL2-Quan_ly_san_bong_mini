@@ -94,7 +94,7 @@ bool FieldService::setFieldStatus(const std::string& requesterOwnerId,
         return false;
     }
     VenueFieldRecord record{field.getFieldId(), field.getOwnerUserId(), field.getName(),
-        static_cast<int>(field.getSize()), static_cast<int>(status), field.getRules()};
+        static_cast<int>(field.getSize()), static_cast<int>(status), field.getRules(), field.getFacilityId()};
     return venue_service_.updateField(requesterOwnerId, record, error);
 }
 

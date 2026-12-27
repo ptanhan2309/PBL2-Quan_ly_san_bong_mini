@@ -1,5 +1,7 @@
 #include "GUI/Widgets/Badge.h"
 #include <string>
+#include <algorithm>
+#include "GUI/Widgets/Layout.h"
 
 #include "GUI/Theme/Theme.h"
 #include "GUI/Theme/Fonts.h"
@@ -17,7 +19,8 @@ void Badge(const char* text, const ImVec4& bgMau, const ImVec4& textMau) {
     float padX = 9.0f;
     float padY = 4.0f;
     constexpr float dotSpace = 10.0f;
-    ImVec2 badgeSize(txtSize.x + padX * 2.0f + dotSpace, txtSize.y + padY * 2.0f);
+    const float fullWidth = txtSize.x + padX * 2.0f + dotSpace;
+    ImVec2 badgeSize(RongVua(fullWidth), std::max(24.0f, txtSize.y + padY * 2.0f));
 
     ImVec2 p0 = ImGui::GetCursorScreenPos();
     ImVec2 p1 = ImVec2(p0.x + badgeSize.x, p0.y + badgeSize.y);
@@ -29,11 +32,16 @@ void Badge(const char* text, const ImVec4& bgMau, const ImVec4& textMau) {
 
     drawList->AddRectFilled(p0, p1, GUI::Theme::Colors::toU32(bgMau), rounding);
     drawList->AddRect(p0, p1, GUI::Theme::Colors::toU32(textMau, 0.28f), rounding);
-    drawList->AddCircleFilled(ImVec2(p0.x + padX + 2.0f, p0.y + badgeSize.y * 0.5f),
+    if (badgeSize.x >= 16.0f) drawList->AddCircleFilled(ImVec2(p0.x + padX + 2.0f, p0.y + badgeSize.y * 0.5f),
                              3.0f, GUI::Theme::Colors::toU32(textMau));
-    drawList->AddText(ImVec2(p0.x + padX + dotSpace, p0.y + padY), GUI::Theme::Colors::toU32(textMau), text);
+    // LÝ DO CHỌN: Clip trong chính badge kể cả khi người dùng kéo hẹp cột.
+    drawList->PushClipRect(p0, p1, true);
+    drawList->AddText(ImVec2(p0.x + padX + dotSpace, p0.y + (badgeSize.y - txtSize.y) * .5f),
+                      GUI::Theme::Colors::toU32(textMau), text);
+    drawList->PopClipRect();
 
     ImGui::Dummy(badgeSize);
+    if (badgeSize.x < fullWidth && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
     if (font) ImGui::PopFont();
 }
 

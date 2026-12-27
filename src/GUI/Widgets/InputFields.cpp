@@ -5,6 +5,7 @@
 #include <vector>
 #include <imgui.h>
 #include "GUI/Theme/Fonts.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Theme/Theme.h"
 
 namespace Widgets {
@@ -65,7 +66,7 @@ void HienThiNhan(const char* label) {
     if (label != nullptr && label[0] != '\0') {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
         if (GUI::Theme::getFonts().label) ImGui::PushFont(GUI::Theme::getFonts().label);
-        ImGui::TextUnformatted(label);
+        ImGui::TextWrapped("%s", label);
         if (GUI::Theme::getFonts().label) ImGui::PopFont();
         ImGui::PopStyleColor();
         ImGui::Spacing();
@@ -104,7 +105,7 @@ bool InputText(
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.5f);
     }
 
-    ImGui::SetNextItemWidth(width);
+    ImGui::SetNextItemWidth(RongVua(width));
     bool changed = InputTextStdString("##input", placeholder, &buffer);
 
     if (coLoi) {
@@ -130,7 +131,7 @@ bool InputTextValidated(
 ) {
     ImGui::PushID(id);
     HienThiNhan(label);
-    ImGui::SetNextItemWidth(width);
+    ImGui::SetNextItemWidth(RongVua(width));
     bool changed = InputTextStdString("##input", placeholder, &buffer);
     const bool activated = ImGui::IsItemActivated();
     const bool deactivated = ImGui::IsItemDeactivated();
@@ -237,25 +238,11 @@ bool InputInt(
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.5f);
     }
 
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const std::string currentValue = std::to_string(giaTri);
-    const float stepButtonsWidth =
-        2.0f * (ImGui::GetFrameHeight() + style.ItemInnerSpacing.x);
-    const float inputTextWidth = std::max(
-        1.0f,
-        ImGui::GetContentRegionAvail().x - stepButtonsWidth
-    );
-    const float centeredPadding = std::max(
-        style.FramePadding.x,
-        (inputTextWidth - ImGui::CalcTextSize(currentValue.c_str()).x) * 0.5f
-    );
-    ImGui::PushStyleVar(
-        ImGuiStyleVar_FramePadding,
-        ImVec2(centeredPadding, style.FramePadding.y)
-    );
+    // LÝ DO CHỌN: Padding không biến động theo số chữ số; bỏ step khi ô quá hẹp.
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const bool vuaNut = avail >= 100.0f + 2 * ImGui::GetFrameHeight();
     ImGui::SetNextItemWidth(-1.0f);
-    bool changed = ImGui::InputInt("##int_input", &giaTri, step, stepFast);
-    ImGui::PopStyleVar();
+    bool changed = ImGui::InputInt("##int_input", &giaTri, vuaNut ? step : 0, vuaNut ? stepFast : 0);
 
     if (coLoi) {
         ImGui::PopStyleVar();

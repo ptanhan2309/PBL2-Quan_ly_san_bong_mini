@@ -50,13 +50,9 @@ void ProfileScreen::reloadViewModel() {
 
 void ProfileScreen::render() {
     Widgets::BeginNoiDungHep("##profile_wrap", 1280.0f);
-    if (ImGui::GetContentRegionAvail().x >= 1040.0f) {
-        if (ImGui::BeginTable("##profile_grid", 2, ImGuiTableFlags_SizingStretchSame)) {
-            ImGui::TableNextColumn(); renderFormThongTin();
-            ImGui::TableNextColumn(); renderFormDoiMatKhau();
-            ImGui::EndTable();
-        }
-    } else { renderFormThongTin(); ImGui::Spacing(); renderFormDoiMatKhau(); }
+    const float width = ImGui::GetContentRegionAvail().x;
+    Widgets::HaiCot("profile_grid", 450, 450, width * 0.5f - 8,
+        [this] { renderFormThongTin(); }, [this] { renderFormDoiMatKhau(); });
     Widgets::EndNoiDungHep();
 }
 
@@ -71,7 +67,7 @@ void ProfileScreen::renderFormThongTin() {
             formHoTen_,
             loiHoTen_.empty() ? nullptr : loiHoTen_.c_str(),
             u8"Nhập họ và tên của bạn",
-            std::max(80.0f, ImGui::GetContentRegionAvail().x - 18.0f)
+            std::max(80.0f, ImGui::GetContentRegionAvail().x)
         );
         ImGui::Spacing();
 
@@ -94,21 +90,21 @@ void ProfileScreen::renderFormThongTin() {
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
-        float rightColW = ImGui::GetContentRegionAvail().x - 18.0f;
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-
-        auto veStatRow = [dl, rightColW](const char* label, const char* val, ImVec4 accent) {
-            ImVec2 p0 = ImGui::GetCursorScreenPos();
-            ImVec2 p1(p0.x + rightColW, p0.y + 80.0f);
-            dl->AddRectFilled(p0, p1, GUI::Theme::Colors::toU32(GUI::Theme::Colors::GrayHover), 6.0f);
-            dl->AddRect(p0, p1, GUI::Theme::Colors::toU32(GUI::Theme::Colors::Border), 6.0f);
-            dl->AddRectFilled(p0, ImVec2(p0.x + 3.5f, p1.y), GUI::Theme::Colors::toU32(accent), 6.0f);
-
-            dl->AddText(ImVec2(p0.x + 12.0f, p0.y + 12.0f), GUI::Theme::Colors::toU32(GUI::Theme::Colors::TextSecondary), label);
-            ImFont* metric = GUI::Theme::getFonts().metric;
-            if (metric) dl->AddText(metric, metric->FontSize, ImVec2(p0.x + 12, p0.y + 34), GUI::Theme::Colors::toU32(accent), val);
-            else dl->AddText(ImVec2(p0.x+12,p0.y+34), GUI::Theme::Colors::toU32(accent), val);
-            ImGui::Dummy(ImVec2(rightColW, 82.0f));
+        auto veStatRow = [](const char* label, const char* val, ImVec4 accent) {
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, GUI::Theme::Colors::GrayHover);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 10));
+            if (ImGui::BeginChild(label, ImVec2(0, 0), ImGuiChildFlags_Borders |
+                    ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("%s", label);
+                ImGui::PushStyleColor(ImGuiCol_Text, accent);
+                if (auto* font = GUI::Theme::getFonts().metric) ImGui::PushFont(font);
+                ImGui::TextWrapped("%s", val);
+                if (GUI::Theme::getFonts().metric) ImGui::PopFont();
+                ImGui::PopStyleColor();
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
         };
 
         std::string sDat = std::to_string(soLanDat_) + u8" lần";

@@ -57,7 +57,7 @@ void AuthScreen::render() {
         float totalH = ImGui::GetWindowHeight();
 
         // Prioritize the form on narrow windows; decorative artwork is optional.
-        if (totalW < 900.0f) {
+        if (totalW < 1120.0f || totalH < 700.0f) {
             renderFormCard(totalW, totalH);
         } else {
             const float bannerW = std::min(totalW - 500.0f, totalW * 0.40f);

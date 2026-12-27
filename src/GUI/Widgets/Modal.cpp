@@ -1,5 +1,6 @@
 ﻿#include "GUI/Widgets/Modal.h"
 
+#include <algorithm>
 #include <string>
 #include <unordered_set>
 #include <imgui.h>
@@ -15,7 +16,6 @@ void MoModalXacNhan(const char* tieuDe) {
     if (tieuDe != nullptr && tieuDe[0] != '\0') {
         s_PendingModals.insert(tieuDe);
     }
-    ImGui::OpenPopup(tieuDe);
 }
 
 bool KiemTraVaMoModal(const char* tieuDe) {
@@ -30,6 +30,29 @@ bool KiemTraVaMoModal(const char* tieuDe) {
     return false;
 }
 
+bool BeginModal(const char* tieuDe, float width) {
+    KiemTraVaMoModal(tieuDe);
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    width = std::max(1.0f, std::min(width, vp->WorkSize.x - 32.0f));
+    const float maxHeight = std::max(80.0f, vp->WorkSize.y - 32.0f);
+    // LÝ DO CHỌN: Ràng buộc X ở mọi frame, auto-fit chỉ thay đổi Y.
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, maxHeight));
+    ImGui::SetNextWindowSize(ImVec2(width, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(vp->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 16));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
+    if (ImGui::BeginPopupModal(tieuDe, nullptr, ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings))
+        return true;
+    ImGui::PopStyleVar(2);
+    return false;
+}
+
+void EndModal() {
+    ImGui::EndPopup();
+    ImGui::PopStyleVar(2);
+}
+
 bool ModalXacNhan(
     const char* tieuDe,
     const char* noiDung,
@@ -40,56 +63,10 @@ bool ModalXacNhan(
 ) {
     bool daDongY = false;
 
-    KiemTraVaMoModal(tieuDe);
-
-    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(460.0f, 0.0f), ImGuiCond_Appearing);
-
-    ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 22.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
-
-    if (ImGui::BeginPopupModal(tieuDe, nullptr, flags)) {
-        ImDrawList* drawList = ImGui::GetWindowDrawList();
-        ImVec2 iconPos = ImGui::GetCursorScreenPos();
-        float radius = 16.0f;
-        ImVec2 centerIcon(iconPos.x + radius, iconPos.y + radius);
-
-        ImU32 badgeBg = laNguyHiem
-            ? IM_COL32(254, 226, 226, 255)   // Đỏ pastel
-            : IM_COL32(254, 243, 199, 255);  // Vàng pastel
-
-        ImU32 iconColor = laNguyHiem
-            ? GUI::Theme::Colors::toU32(GUI::Theme::Colors::Danger)
-            : GUI::Theme::Colors::toU32(GUI::Theme::Colors::Warning);
-
-        drawList->AddCircleFilled(centerIcon, radius, badgeBg);
-        drawList->AddText(ImVec2(centerIcon.x - 4.0f, centerIcon.y - 10.0f), iconColor, "!");
-
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + radius * 2.0f + 16.0f);
-        ImGui::BeginGroup();
-
-        // Tiêu đề modal
-        ImFont* titleFont = GUI::Theme::getFonts().title;
-        if (titleFont != nullptr) ImGui::PushFont(titleFont);
-        ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
-        ImGui::TextUnformatted(tieuDe);
-        ImGui::PopStyleColor();
-        if (titleFont != nullptr) ImGui::PopFont();
-
-        ImGui::Spacing();
-
-        // Nội dung mô tả
-        ImGui::PushTextWrapPos(ImGui::GetWindowWidth() - 32.0f);
+    if (BeginModal(tieuDe, 480.0f)) {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
-        ImGui::TextUnformatted(noiDung);
+        ImGui::TextWrapped("%s", noiDung ? noiDung : "");
         ImGui::PopStyleColor();
-        ImGui::PopTextWrapPos();
-
-        ImGui::EndGroup();
-
         ImGui::Spacing();
         ImGui::Spacing();
         ImGui::PushStyleColor(ImGuiCol_Separator, GUI::Theme::Colors::Border);
@@ -98,9 +75,9 @@ bool ModalXacNhan(
         ImGui::Spacing();
 
         // Căn nút bấm sang bên phải
-        float buttonWidth = 115.0f;
+        float buttonWidth = std::min(160.0f, (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f);
         float totalButtonsWidth = buttonWidth * 2.0f + ImGui::GetStyle().ItemSpacing.x;
-        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - totalButtonsWidth - ImGui::GetStyle().WindowPadding.x);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - totalButtonsWidth));
 
         if (NutPhu(labelHuy, ImVec2(buttonWidth, 36.0f))) {
             ImGui::CloseCurrentPopup();
@@ -120,10 +97,8 @@ bool ModalXacNhan(
             ImGui::CloseCurrentPopup();
         }
 
-        ImGui::EndPopup();
+        EndModal();
     }
-
-    ImGui::PopStyleVar(2);
     return daDongY;
 }
 

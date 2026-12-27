@@ -21,6 +21,8 @@ public:
 
     // Thiết lập phiên đăng nhập mới
     void login(std::shared_ptr<User> user, const std::string& role) {
+        if (!currentUser_ || !user || currentUser_->get_user_id() != user->get_user_id())
+            facilityId_.clear();
         currentUser_ = user;
         role_ = role;
         loginTime_ = layThoiGianHienTai();
@@ -30,8 +32,12 @@ public:
     void logout() {
         currentUser_.reset();
         role_.clear();
+        facilityId_.clear();
         loginTime_.clear();
     }
+
+    const std::string& getFacilityId() const { return facilityId_; }
+    void setFacilityId(const std::string& id) { facilityId_ = id; }
 
     // Kiểm tra trạng thái đã đăng nhập
     bool isLoggedIn() const {
@@ -96,6 +102,7 @@ private:
 
     std::shared_ptr<User> currentUser_ = nullptr;
     std::string role_;
+    std::string facilityId_;
     std::string loginTime_;
 };
 

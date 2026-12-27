@@ -28,6 +28,7 @@ bool VenueRepository::loadFacilities(
         }
         VenueFacilityRecord record;
         record.ownerId = *ownerId;
+        record.facilityId = *ownerId;
         record.name = *name;
         record.address = *address;
         record.phone = *phone;
@@ -41,7 +42,58 @@ bool VenueRepository::loadFacilities(
         }
         records.push_back(record);
     }
+    // LÝ DO CHỌN: đọc cơ sở mặc định từ tài khoản cũ, sau đó áp dụng cấu hình
+    // độc lập đã lưu; đăng ký tài khoản mới vẫn tự có cơ sở mặc định.
+    LinkedList<std::string> saved;
+    if (manager.readAllLinesWithStatus("data/facilities.txt", saved, error) ==
+        FileReadStatus::Error) return false;
+    LinkedList<std::string> seen;
+    for (auto* n = saved.get_head(); n; n = n->next) {
+        LinkedList<std::string> p;
+        tachTruong(n->data, p);
+        if (p.size() != 10) { error = "Dữ liệu facilities.txt không đúng định dạng."; return false; }
+        VenueFacilityRecord f;
+        f.facilityId = *truongTai(p, 0); f.ownerId = *truongTai(p, 1);
+        f.name = *truongTai(p, 2); f.address = *truongTai(p, 3);
+        f.phone = *truongTai(p, 4); f.openTime = *truongTai(p, 5);
+        f.closeTime = *truongTai(p, 6);
+        f.allows60Minutes = *truongTai(p, 7) == "1";
+        f.allows90Minutes = *truongTai(p, 8) == "1";
+        f.active = *truongTai(p, 9) == "1";
+        if (f.facilityId.empty() || seen.findIf([&](const std::string& id){ return id == f.facilityId; }) ||
+            !records.findIf([&](const VenueFacilityRecord& r){ return r.ownerId == f.ownerId; })) {
+            error = "Mã cơ sở bị trùng hoặc chủ sở hữu không hợp lệ."; return false;
+        }
+        seen.push_back(f.facilityId);
+        auto* existing = records.findIf([&](const VenueFacilityRecord& r){ return r.facilityKey() == f.facilityId; });
+        if (existing) {
+            if (existing->ownerId != f.ownerId) { error = "Sai chủ sở hữu cơ sở."; return false; }
+            *existing = f;
+        } else records.push_back(f);
+    }
     return true;
+}
+bool VenueRepository::ensureFacilityCatalog(const LinkedList<VenueFacilityRecord>& records,
+                                            std::string& error) const {
+    LinkedList<std::string> lines;
+    const auto status = file_manager_.readAllLinesWithStatus("data/facilities.txt", lines, error);
+    if (status == FileReadStatus::Error) return false;
+    if (status == FileReadStatus::Loaded) return true;
+    return saveFacilities(records, error);
+}
+bool VenueRepository::saveFacilities(const LinkedList<VenueFacilityRecord>& records,
+                                    std::string& error) const {
+    LinkedList<std::string> lines;
+    for (auto* n = records.get_head(); n; n = n->next) {
+        const auto& f = n->data;
+        lines.push_back(FileManager::join(f.facilityKey()) + "|" +
+            FileManager::join(f.ownerId) + "|" + FileManager::join(f.name) + "|" +
+            FileManager::join(f.address) + "|" + FileManager::join(f.phone) + "|" +
+            FileManager::join(f.openTime) + "|" + FileManager::join(f.closeTime) + "|" +
+            (f.allows60Minutes ? "1" : "0") + "|" +
+            (f.allows90Minutes ? "1" : "0") + "|" + (f.active ? "1" : "0"));
+    }
+    return atomicWrite(file_manager_, "data/facilities.txt", lines, error);
 }
 bool VenueRepository::loadFields(
     LinkedList<VenueFieldRecord>& records,
@@ -56,7 +108,10 @@ bool VenueRepository::loadFields(
         tachTruong(node->data, parts);
         VenueFieldRecord field;
         long long size = 0;
-        if (parts.size() == 6) {
+        const auto* statusColumn = truongTai(parts, 4);
+        const bool newFormat = parts.size() == 7 && statusColumn &&
+            (*statusColumn == "ACTIVE" || *statusColumn == "INACTIVE" || *statusColumn == "MAINTENANCE");
+        if (parts.size() == 6 || newFormat) {
             field.fieldId = *truongTai(parts, 0);
             field.ownerId = *truongTai(parts, 1);
             field.name = *truongTai(parts, 2);
@@ -68,6 +123,7 @@ bool VenueRepository::loadFields(
             const std::string& status = *truongTai(parts, 4);
             field.status = status == "MAINTENANCE" ? 2 : (status == "INACTIVE" ? 1 : 0);
             field.rules = *truongTai(parts, 5);
+            if (newFormat) field.facilityId = *truongTai(parts, 6);
         } else if (parts.size() == 7) {
             long long oldRate = 0;
             if (!parseSo(*truongTai(parts, 3), size) ||
@@ -85,6 +141,7 @@ bool VenueRepository::loadFields(
             error = "Bản ghi sân trong data/fields.txt không đúng định dạng.";
             return false;
         }
+        if (field.facilityId.empty()) field.facilityId = field.ownerId;
         records.push_back(field);
     }
     return true;
@@ -102,7 +159,7 @@ bool VenueRepository::saveFields(
             FileManager::join(field.name) + "|" +
             std::to_string(field.size) + "|" +
             tenTrangThai(field.status) + "|" +
-            FileManager::join(field.rules)
+            FileManager::join(field.rules) + "|" + FileManager::join(field.facilityKey())
         );
     }
     return atomicWrite(file_manager_, "data/fields.txt", lines, error);
@@ -121,7 +178,7 @@ bool VenueRepository::loadPrices(
         long long size = 0;
         long long duration = 0;
         long long price = 0;
-        if (parts.size() != 5 ||
+        if ((parts.size() != 5 && parts.size() != 6) ||
             !parseSo(*truongTai(parts, 1), size) ||
             !parseSo(*truongTai(parts, 2), duration) ||
             !parseSo(*truongTai(parts, 4), price)) {
@@ -134,6 +191,8 @@ bool VenueRepository::loadPrices(
         record.durationMinutes = static_cast<int>(duration);
         record.startTime = *truongTai(parts, 3);
         record.priceVnd = price;
+        record.facilityId = parts.size() == 6 ? *truongTai(parts, 5) : record.ownerId;
+        if (record.facilityId.empty()) record.facilityId = record.ownerId;
         records.push_back(record);
     }
     return true;
@@ -150,7 +209,7 @@ bool VenueRepository::savePrices(
             std::to_string(price.fieldSize) + "|" +
             std::to_string(price.durationMinutes) + "|" +
             FileManager::join(price.startTime) + "|" +
-            std::to_string(price.priceVnd)
+            std::to_string(price.priceVnd) + "|" + FileManager::join(price.facilityKey())
         );
     }
     return atomicWrite(file_manager_, "data/prices.txt", lines, error);
@@ -163,54 +222,13 @@ bool VenueRepository::updateFacilityHours(
     bool allows90Minutes,
     std::string& error
 ) const {
-    FileManager& manager = file_manager_;
-    LinkedList<std::string> accounts;
-    if (!manager.readAllLines("data/accounts.txt", accounts, error)) return false;
-    bool found = false;
-    accounts.forEach([&](std::string& accountLine) {
-        if (found) return;
-        LinkedList<std::string> fields;
-        tachTruong(accountLine, fields);
-        const std::string* kind = truongTai(fields, 0);
-        const std::string* id = truongTai(fields, 1);
-        if (kind == nullptr || *kind != "OWNER" || id == nullptr ||
-            *id != ownerId) {
-            return;
-        }
-        LinkedList<std::string> updatedFields;
-        const int lastIndex = fields.size() > 13 ? fields.size() - 1 : 13;
-        auto* field = fields.get_head();
-        for (int index = 0; index <= lastIndex; ++index) {
-            const std::string* existing =
-                field == nullptr ? nullptr : &field->data;
-            if (field != nullptr) field = field->next;
-            if (index == 9) updatedFields.push_back(openTime);
-            else if (index == 10) updatedFields.push_back(closeTime);
-            else if (index == 12) {
-                updatedFields.push_back(allows60Minutes ? "1" : "0");
-            } else if (index == 13) {
-                updatedFields.push_back(allows90Minutes ? "1" : "0");
-            } else if (existing != nullptr) {
-                updatedFields.push_back(*existing);
-            } else {
-                updatedFields.push_back("");
-            }
-        }
-        std::string line;
-        bool first = true;
-        for (auto* field = updatedFields.get_head(); field != nullptr; field = field->next) {
-            if (!first) line += '|';
-            line += FileManager::join(field->data);
-            first = false;
-        }
-        accountLine = line;
-        found = true;
-    });
-    if (!found) {
-        error = "Không có quyền thay đổi giờ hoạt động của cơ sở này.";
-        return false;
-    }
-    return atomicWrite(file_manager_, "data/accounts.txt", accounts, error);
+    LinkedList<VenueFacilityRecord> facilities;
+    if (!loadFacilities(facilities, error)) return false;
+    auto* f = facilities.findIf([&](const VenueFacilityRecord& r){ return r.facilityKey() == ownerId; });
+    if (!f) { error = "Không tìm thấy cơ sở."; return false; }
+    f->openTime = openTime; f->closeTime = closeTime;
+    f->allows60Minutes = allows60Minutes; f->allows90Minutes = allows90Minutes;
+    return saveFacilities(facilities, error);
 }
 bool VenueRepository::loadFieldImages(
     LinkedList<VenueFieldImageRecord>& records,

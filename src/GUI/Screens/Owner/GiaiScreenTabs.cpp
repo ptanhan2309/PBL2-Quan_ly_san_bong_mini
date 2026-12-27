@@ -11,6 +11,7 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/ComboRadio.h"
 #include "GUI/Widgets/DatePicker.h"
 #include "GUI/Widgets/FormValidator.h"
@@ -34,8 +35,8 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
         ImGui::Separator();
         ImGui::Spacing();
 
-        ImGui::Columns(2, "cols_form_tournament", false);
-        ImGui::SetColumnWidth(0, 480.0f);
+        bool startDateValid = false, endDateValid = false;
+        Widgets::HaiCot("tournament_form", 320, 320, ImGui::GetContentRegionAvail().x * 0.5f - 8, [this]() {
 
         // 1. Tên giải đấu
         Widgets::InputTextValidated(
@@ -53,7 +54,7 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
         // 2. Chọn khách hàng
         ImGui::TextUnformatted(u8"Thông tin khách hàng tổ chức (*):");
         Widgets::Radio(u8"Chọn từ danh bạ khách", formLoaiKhach_, 0);
-        ImGui::SameLine(0.0f, 16.0f);
+        Widgets::CungHangNeuVua(ImGui::CalcTextSize(u8"Nhập khách hàng mới").x + ImGui::GetFrameHeight() + 12, 16);
         Widgets::Radio(u8"Nhập khách hàng mới", formLoaiKhach_, 1);
         ImGui::Spacing();
 
@@ -92,7 +93,7 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
             Widgets::Combo(u8"Khung giờ thi đấu (*)", "##form_t_slot_combo", formIndexKhungGio_, dsKhungGio);
         }
 
-        ImGui::NextColumn();
+        }, [this, &startDateValid, &endDateValid]() {
 
         // Cột phải: Ngày bắt đầu / kết thúc bằng DatePicker & Điều lệ
         Widgets::DatePicker(u8"Ngày bắt đầu giải (*)", "##dp_t_start", formNgayBatDau_);
@@ -101,21 +102,21 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
         Widgets::DatePicker(u8"Ngày kết thúc giải (*)", "##dp_t_end", formNgayKetThuc_);
         const std::string startIso = DateTime::toIsoDate(formNgayBatDau_);
         const std::string endIso = DateTime::toIsoDate(formNgayKetThuc_);
-        const bool startDateValid = !startIso.empty() &&
+        startDateValid = !startIso.empty() &&
                                     !DateTime::isPastDate(startIso);
-        const bool endDateValid = !endIso.empty() && !startIso.empty() &&
+        endDateValid = !endIso.empty() && !startIso.empty() &&
                                   DateTime::compareDate(endIso, startIso) >= 0;
         if (!startDateValid) {
-            ImGui::TextColored(
-                GUI::Theme::Colors::RedDanger,
-                u8"Ngày bắt đầu không được ở trong quá khứ."
-            );
+            ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
+            ImGui::TextWrapped(
+                u8"Ngày bắt đầu không được ở trong quá khứ.");
+            ImGui::PopStyleColor();
         }
         if (!endDateValid) {
-            ImGui::TextColored(
-                GUI::Theme::Colors::RedDanger,
-                u8"Ngày kết thúc phải bằng hoặc sau ngày bắt đầu."
-            );
+            ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
+            ImGui::TextWrapped(
+                u8"Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.");
+            ImGui::PopStyleColor();
         }
         ImGui::Spacing();
 
@@ -130,11 +131,11 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
         ImGui::Spacing();
         ImGui::Spacing();
 
+        });
         // Nút Lưu tạo giải đấu
         ImGui::BeginDisabled(!startDateValid || !endDateValid || danhSachSan_.empty() || danhSachKhungGio_.empty());
         const bool taoGiai = Widgets::NutChinh(u8"+ Xác nhận tạo giải đấu", ImVec2(-1.0f, 40.0f));
         ImGui::EndDisabled();
-        ImGui::Columns(1);
         if (taoGiai) {
             daGuiYeuCau_ = true;
             // Kiểm tra tính hợp lệ của Form
@@ -185,15 +186,9 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
 }
 
 void GiaiScreen::renderTabLichSuKien() {
-    float availW = ImGui::GetContentRegionAvail().x;
-    float calW = availW * 0.58f;
-    float panelW = availW - calW - 16.0f;
-
-    // Cột trái: Lịch tháng Calendar
-    ImGui::BeginGroup();
-    ImGui::PushItemWidth(calW);
-
-    Widgets::Card("card_cal_tournaments", u8"Lịch sự kiện & giải đấu cụm sân bóng", [this, calW]() {
+    const float availW = ImGui::GetContentRegionAvail().x;
+    Widgets::HaiCot("tournament_calendar_split", 420, 320, availW * 0.42f, [this]() {
+    Widgets::Card("card_cal_tournaments", u8"Lịch sự kiện & giải đấu cụm sân bóng", [this]() {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
         ImGui::TextWrapped(u8"Các ngày có chấm màu là ngày có giải đấu hoặc chung kết. Click vào ngày để xem danh sách các giải diễn ra.");
         ImGui::PopStyleColor();
@@ -212,19 +207,11 @@ void GiaiScreen::renderTabLichSuKien() {
                     }
                 }
             },
-            ImVec2(calW - 24.0f, 380.0f)
+            ImVec2(0, 0)
         );
     });
 
-    ImGui::PopItemWidth();
-    ImGui::EndGroup();
-
-    ImGui::SameLine(0.0f, 16.0f);
-
-    // Cột phải: Panel danh sách các giải đấu trong ngày đang chọn
-    ImGui::BeginGroup();
-    ImGui::PushItemWidth(panelW);
-
+    }, [this]() {
     std::string panelTitle = u8"Giải đấu ngày: " + calendarState_.ngayDangChon;
     Widgets::Card("card_cal_day_detail", panelTitle.c_str(), [this]() {
         if (danhSachGiaiNgayDangChon_.empty()) {
@@ -235,7 +222,7 @@ void GiaiScreen::renderTabLichSuKien() {
         }
 
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::GrassGreen);
-        ImGui::Text(u8"Có %zu giải đấu đang hoạt động trong ngày này:", danhSachGiaiNgayDangChon_.size());
+        ImGui::TextWrapped(u8"Có %zu giải đấu đang hoạt động trong ngày này:", danhSachGiaiNgayDangChon_.size());
         ImGui::PopStyleColor();
         ImGui::Spacing();
         ImGui::Separator();
@@ -245,19 +232,19 @@ void GiaiScreen::renderTabLichSuKien() {
             ImGui::BeginGroup();
 
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-            ImGui::Text(u8"%s (%s)", g.tenGiai.c_str(), g.maGiai.c_str());
+            ImGui::TextWrapped(u8"%s (%s)", g.tenGiai.c_str(), g.maGiai.c_str());
             ImGui::PopStyleColor();
 
             ImGui::Spacing();
             Widgets::Badge((u8"Sân " + g.maSan).c_str(), GUI::Theme::Colors::GrassGreen, GUI::Theme::Colors::WhiteCard);
-            ImGui::SameLine(0.0f, 6.0f);
+            Widgets::CungHangNeuVua(ImGui::CalcTextSize(g.khungGio.c_str()).x + 32, 6);
             Widgets::Badge(g.khungGio.c_str(), GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::DarkText);
-            ImGui::SameLine(0.0f, 6.0f);
+            Widgets::CungHangNeuVua(ImGui::CalcTextSize(tenTrangThai(g.trangThai)).x + 32, 6);
             Widgets::Badge(tenTrangThai(g.trangThai), GUI::Theme::Colors::GoldAccent, GUI::Theme::Colors::WhiteCard);
 
             ImGui::Spacing();
-            ImGui::Text(u8"• Khách đặt: %s (%s)", g.tenKhachDat.c_str(), g.sdtKhach.c_str());
-            ImGui::Text(u8"• Thời gian: %s -> %s", g.ngayBatDau.c_str(), g.ngayKetThuc.c_str());
+            ImGui::TextWrapped(u8"• Khách đặt: %s (%s)", g.tenKhachDat.c_str(), g.sdtKhach.c_str());
+            ImGui::TextWrapped(u8"• Thời gian: %s -> %s", g.ngayBatDau.c_str(), g.ngayKetThuc.c_str());
 
             ImGui::Spacing();
             std::string btnEditId = u8"Chỉnh sửa##sub_" + g.maGiai;
@@ -271,7 +258,7 @@ void GiaiScreen::renderTabLichSuKien() {
                 }
             }
 
-            ImGui::SameLine(0.0f, 8.0f);
+            Widgets::CungHangNeuVua(90, 8);
 
             if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(90.0f, 26.0f))) {
                 maGiaiCanHuy_ = g.maGiai;
@@ -286,8 +273,7 @@ void GiaiScreen::renderTabLichSuKien() {
         }
     });
 
-    ImGui::PopItemWidth();
-    ImGui::EndGroup();
+    });
 }
 
 }  // namespace GUI::Screens::Owner

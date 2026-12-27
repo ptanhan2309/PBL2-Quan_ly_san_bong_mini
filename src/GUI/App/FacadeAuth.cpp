@@ -24,7 +24,8 @@ bool Facade::kiemTraSDTDaTonTai(const std::string& sdt) const {
 }
 
 KetQuaDuLieu<std::shared_ptr<User>> Facade::dangNhap(const std::string& sdt, const std::string& matKhau) {
-    loadData();
+    const auto loaded = loadData();
+    if (!loaded.ok) return {false, loaded.loi, nullptr};
     std::string err;
     std::shared_ptr<User> user = account_service_.authenticate(sdt, matKhau, err);
     if (!user) {
@@ -36,7 +37,8 @@ KetQuaDuLieu<std::shared_ptr<User>> Facade::dangNhap(const std::string& sdt, con
 }
 
 KetQua Facade::dangKyNguoiThue(const std::string& hoTen, const std::string& sdt, const std::string& matKhau) {
-    loadData();
+    const auto loaded = loadData();
+    if (!loaded.ok) return loaded;
     std::string err;
     if (!account_service_.registerCustomer(hoTen, sdt, matKhau, err)) {
         return {false, err};
@@ -47,7 +49,8 @@ KetQua Facade::dangKyNguoiThue(const std::string& hoTen, const std::string& sdt,
 
 KetQua Facade::dangKyChuSan(const std::string& hoTen, const std::string& sdt, const std::string& matKhau,
                             const std::string& tenCoSo, const std::string& diaChi) {
-    loadData();
+    const auto loaded = loadData();
+    if (!loaded.ok) return loaded;
     std::string err;
     if (!account_service_.registerOwner(hoTen, sdt, matKhau, tenCoSo, diaChi, err)) {
         return {false, err};

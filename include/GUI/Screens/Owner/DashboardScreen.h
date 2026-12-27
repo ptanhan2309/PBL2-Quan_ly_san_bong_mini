@@ -18,6 +18,8 @@ public:
     void onExit() override;
 
 private:
+    std::vector<VenueFacilityRecord> facilities_;
+    std::string facilityFilter_;
     void renderStatCards();
     void renderRevenueChart();
     void renderUpcomingBookings();

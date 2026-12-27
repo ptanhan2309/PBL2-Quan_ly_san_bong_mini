@@ -13,14 +13,14 @@ bool VenueRules::isValidDuration(int duration) {
 }
 
 bool VenueRules::findPrice(const LinkedList<VenuePriceRecord>& prices,
-                           const std::string& ownerId,
+                           const std::string& facilityId,
                            int fieldSize,
                            int duration,
                            const std::string& startTime,
                            long long& amount) {
     for (auto* node = prices.get_head(); node != nullptr; node = node->next) {
         const VenuePriceRecord& price = node->data;
-        if (price.ownerId == ownerId && price.fieldSize == fieldSize &&
+        if (price.facilityKey() == facilityId && price.fieldSize == fieldSize &&
             price.durationMinutes == duration && price.startTime == startTime) {
             amount = price.priceVnd;
             return true;

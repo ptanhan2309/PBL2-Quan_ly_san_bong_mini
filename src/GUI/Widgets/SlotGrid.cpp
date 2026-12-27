@@ -1,5 +1,6 @@
 #include "GUI/Widgets/SlotGrid.h"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <iomanip>
@@ -8,6 +9,8 @@
 #include "GUI/Theme/Theme.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/DatePicker.h"
+#include "GUI/Widgets/Layout.h"
+#include "GUI/Widgets/Table.h"
 
 namespace Widgets {
 
@@ -90,19 +93,21 @@ bool SlotGrid::Render(
     ImGui::SameLine();
 
     // DatePicker chọn ngày trực tiếp
-    ImGui::SetNextItemWidth(220.0f);
     if (Widgets::DatePicker(
-            nullptr, "##slot_date_picker", ngayHienTai, nullptr, true)) {
+            nullptr, "##slot_date_picker", ngayHienTai, nullptr, true, 220.0f)) {
         coThayDoi = true;
     }
 
     ImGui::EndGroup();
 
     // Legend gets its own row on narrow desktop windows.
-    if (ImGui::GetContentRegionAvail().x >= 1000.0f) ImGui::SameLine(0.0f, 20.0f);
+    // LÝ DO CHỌN: Legend ở hàng riêng để không phụ thuộc kích thước DatePicker.
     ImGui::BeginGroup();
 
-    auto veChuGiai = [](const char* label, ImU32 mauNen, ImU32 mauVien) {
+    bool firstLegend = true;
+    auto veChuGiai = [&firstLegend](const char* label, ImU32 mauNen, ImU32 mauVien) {
+        if (!firstLegend) CungHangNeuVua(ImGui::CalcTextSize(label).x + 24, 12);
+        firstLegend = false;
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 p0 = ImGui::GetCursorScreenPos();
         ImVec2 p1 = ImVec2(p0.x + 14.0f, p0.y + 14.0f);
@@ -110,7 +115,7 @@ bool SlotGrid::Render(
         dl->AddRect(p0, p1, mauVien, 3.0f, 0, 1.0f);
         ImGui::SetCursorScreenPos(ImVec2(p0.x + 20.0f, p0.y - 2.0f));
         ImGui::TextUnformatted(label);
-        if (ImGui::GetContentRegionAvail().x > 165.0f) ImGui::SameLine(0.0f, 12.0f);
+
     };
 
     veChuGiai(u8"Trống",
@@ -132,7 +137,9 @@ bool SlotGrid::Render(
               GUI::Theme::Colors::toU32(ImVec4(0.91f, 0.92f, 0.93f, 1.0f)),
               GUI::Theme::Colors::toU32(GUI::Theme::Colors::Gray));
 
-    if (choPhepChon) {
+    veChuGiai(u8"Chưa rõ", GUI::Theme::Colors::toU32(GUI::Theme::Colors::GrayHover),
+                      GUI::Theme::Colors::toU32(GUI::Theme::Colors::Border));
+    if (choPhepChon && !allowBookedAction) {
         veChuGiai(u8"Đang chọn",
                   GUI::Theme::Colors::toU32(ImVec4(1.0f, 0.96f, 0.85f, 1.0f)),
                   GUI::Theme::Colors::toU32(GUI::Theme::Colors::GoldAccent));
@@ -155,35 +162,38 @@ bool SlotGrid::Render(
         return coThayDoi;
     }
 
-    int totalCols = static_cast<int>(danhSachMaSan.size()) + 1;
-    ImGuiTableFlags tblFlags = ImGuiTableFlags_Borders |
-                               ImGuiTableFlags_RowBg |
-                               ImGuiTableFlags_SizingStretchProp |
-                               ImGuiTableFlags_ScrollX;
-
-    const float innerWidth = 130.0f + 118.0f * static_cast<float>(danhSachMaSan.size());
-    if (ImGui::BeginTable("##slot_table", totalCols, tblFlags, ImVec2(0.0f, 0.0f), innerWidth)) {
-        ImGui::TableSetupScrollFreeze(1, 0);
-        // Cột 0: Khung giờ
-        ImGui::TableSetupColumn(u8"Khung giờ", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+    const int totalCols = static_cast<int>(danhSachMaSan.size()) + 1;
+    // LÝ DO CHỌN: tính kích thước theo chữ thật và padding; cố định giờ/header khi cuộn.
+    float timeWidth = 120;
+    for (const auto& slot : danhSachKhungGio) timeWidth = std::max(timeWidth, ImGui::CalcTextSize(slot.c_str()).x + 12);
+    float slotWidth = std::max(112.0f, ImGui::CalcTextSize(u8"Đang chọn").x + 24);
+    for (const auto& field : danhSachMaSan) slotWidth = std::max(slotWidth, ImGui::CalcTextSize(field.c_str()).x + 24);
+    const float innerWidth = timeWidth + slotWidth * danhSachMaSan.size() + 2 * totalCols * ImGui::GetStyle().CellPadding.x;
+    const bool scrollX = innerWidth > ImGui::GetContentRegionAvail().x;
+    const bool scrollY = danhSachKhungGio.size() > 9 || scrollX;
+    ImGuiTableFlags tblFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+        (scrollX ? ImGuiTableFlags_SizingFixedFit : ImGuiTableFlags_SizingStretchSame);
+    if (scrollX) tblFlags |= ImGuiTableFlags_ScrollX;
+    if (scrollY) tblFlags |= ImGuiTableFlags_ScrollY;
+    const float height = scrollY ? std::min(440.0f, 44.0f * (danhSachKhungGio.size() + 1)) : 0;
+    if (ImGui::BeginTable("##slot_table", totalCols, tblFlags, ImVec2(0, height), scrollX ? innerWidth : 0)) {
+        if (scrollX || scrollY) ImGui::TableSetupScrollFreeze(scrollX ? 1 : 0, 1);
+        ImGui::TableSetupColumn(u8"Khung giờ", ImGuiTableColumnFlags_WidthFixed, timeWidth);
         for (const auto& maSan : danhSachMaSan) {
-            ImGui::TableSetupColumn(
-                maSan.c_str(),
-                ImGuiTableColumnFlags_WidthStretch,
-                1.0f
-            );
+            ImGui::TableSetupColumn(maSan.c_str(), scrollX ? ImGuiTableColumnFlags_WidthFixed :
+                   ImGuiTableColumnFlags_WidthStretch, scrollX ? slotWidth : 1.0f);
         }
         ImGui::TableHeadersRow();
 
         // Từng hàng là 1 khung giờ
         for (size_t rowIdx = 0; rowIdx < danhSachKhungGio.size(); ++rowIdx) {
             const auto& khungGio = danhSachKhungGio[rowIdx];
-            ImGui::TableNextRow();
+            ImGui::TableNextRow(ImGuiTableRowFlags_None, 44);
 
             // Cột khung giờ
             ImGui::TableSetColumnIndex(0);
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-            ImGui::TextUnformatted(khungGio.c_str());
+            TextCell(khungGio.c_str());
             ImGui::PopStyleColor();
 
             // Các cột sân bóng
@@ -213,7 +223,7 @@ bool SlotGrid::Render(
                         bgCol = ImVec4(1.0f, 0.96f, 0.85f, 1.0f);
                         borderCol = GUI::Theme::Colors::GoldAccent;
                         textCol = ImVec4(0.78f, 0.45f, 0.05f, 1.0f);
-                        statusLabel = u8"ĐANG CHỌN";
+                        statusLabel = u8"Đang chọn";
                         break;
                     case SlotStatus::DaDat:
                         bgCol = ImVec4(0.86f, 0.92f, 0.99f, 1.0f);
@@ -231,7 +241,7 @@ bool SlotGrid::Render(
                         bgCol = ImVec4(0.91f, 0.92f, 0.93f, 1.0f);
                         borderCol = GUI::Theme::Colors::Gray;
                         textCol = GUI::Theme::Colors::Gray;
-                        statusLabel = u8"ĐÃ QUA";
+                        statusLabel = u8"Đã qua";
                         break;
                     case SlotStatus::GiaiDau:
                         bgCol = ImVec4(0.93f, 0.89f, 0.98f, 1.0f);
@@ -250,7 +260,7 @@ bool SlotGrid::Render(
                         bgCol = ImVec4(0.88f, 0.96f, 0.91f, 1.0f);
                         borderCol = GUI::Theme::Colors::GrassGreen;
                         textCol = GUI::Theme::Colors::GrassGreen;
-                        statusLabel = u8"TRỐNG";
+                        statusLabel = u8"Trống";
                         break;
                 }
 
@@ -264,8 +274,12 @@ bool SlotGrid::Render(
                 ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
                 ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
 
+                const bool actionable = choPhepChon && ((!allowBookedAction && info.status == SlotStatus::Trong) ||
+                    (allowBookedAction && info.status == SlotStatus::DaDat && !info.ghiChu.empty()));
+                ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
+                ImGui::BeginDisabled(!actionable);
                 if (ImGui::Button((std::string(statusLabel) + btnId).c_str(), ImVec2(-1.0f, 30.0f))) {
-                    if (choPhepChon && (info.status == SlotStatus::Trong || (allowBookedAction && info.status == SlotStatus::DaDat))) {
+                    if (actionable) {
                         if (onSlotClicked) {
                             onSlotClicked(maSan, khungGio);
                         }
@@ -273,19 +287,21 @@ bool SlotGrid::Render(
                     }
                 }
 
-                ImGui::PopStyleVar(2);
+                ImGui::EndDisabled();
+                ImGui::PopStyleVar(3);
                 ImGui::PopStyleColor(5);
 
                 // Tooltip hiển thị thông tin chi tiết khi rê chuột (hover)
-                if (ImGui::IsItemHovered()) {
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                     ImGui::BeginTooltip();
                     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
                     ImGui::Text(u8"Sân: %s  |  Khung giờ: %s", maSan.c_str(), khungGio.c_str());
                     ImGui::Separator();
                     if (info.status == SlotStatus::DaDat) {
                         ImGui::Text(u8"Trạng thái: Đã đặt chỗ");
+                        if (actionable) ImGui::TextWrapped(u8"Bấm để xác nhận hoàn thành ca.");
                         if (!info.tenKhachHang.empty()) {
-                            ImGui::Text(u8"Khách hàng: %s", info.tenKhachHang.c_str());
+                            ImGui::TextWrapped(u8"Khách hàng: %s", info.tenKhachHang.c_str());
                         }
                         if (!info.sdt.empty()) {
                             ImGui::Text(u8"Số ĐT: %s", info.sdt.c_str());
@@ -296,7 +312,7 @@ bool SlotGrid::Render(
                     } else if (info.status == SlotStatus::BaoTri) {
                         ImGui::Text(u8"Trạng thái: Sân đang tạm khóa để bảo trì kỹ thuật");
                         if (!info.ghiChu.empty()) {
-                            ImGui::Text(u8"Lý do: %s", info.ghiChu.c_str());
+                            ImGui::TextWrapped(u8"Lý do: %s", info.ghiChu.c_str());
                         }
                     } else if (info.status == SlotStatus::GiaiDau) {
                         ImGui::TextWrapped(u8"Giải đấu: %s", info.tenKhachHang.c_str());
@@ -312,7 +328,7 @@ bool SlotGrid::Render(
                         if (info.giaTien > 0) {
                             ImGui::Text(u8"Đơn giá niêm yết: %d VNĐ", info.giaTien);
                         }
-                        if (choPhepChon) {
+                        if (actionable) {
                             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::GrassGreen);
                             ImGui::TextUnformatted(u8"Bấm chuột để chọn đặt khung giờ này");
                             ImGui::PopStyleColor();

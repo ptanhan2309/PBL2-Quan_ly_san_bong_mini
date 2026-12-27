@@ -11,6 +11,8 @@
 #include "GUI/Screens/Owner/OwnerShellScreen.h"
 #include "GUI/Screens/Renter/RenterShellScreen.h"
 #include "GUI/App/FacadeMappers.h"
+#include "GUI/App/RuntimeEnvironment.h"
+#include "GUI/Widgets/Toast.h"
 
 namespace GUI::App {
 
@@ -39,8 +41,15 @@ Facade& Facade::getInstance() {
 
 void Facade::refreshCache() {
     std::string err;
+    loiNapDuLieu_.clear();
+    const auto report = [this](const std::string& message) {
+        if (loiNapDuLieu_.empty()) loiNapDuLieu_ = message;
+        Runtime::log("ERROR", message);
+        Widgets::ThemToast(message, Widgets::LoaiToast::Loi, 6.0f);
+    };
     if (!account_service_.loadAccounts(err)) {
-        std::cerr << "Không thể nạp tài khoản: " << err << '\n';
+        report(u8"Không thể nạp tài khoản: " + err);
+        return;
     }
     danhSachUser_ = account_service_.getAccounts();
 
@@ -56,9 +65,15 @@ void Facade::refreshCache() {
     }
 
     if (!venue_service_.initializeStorage(err)) {
-        std::cerr << "Không thể khởi tạo dữ liệu sân: " << err << '\n';
+        report(u8"Không thể khởi tạo dữ liệu sân: " + err);
+        return;
     }
 
+    facilitiesCache_.clear();
+    LinkedList<VenueFacilityRecord> facilities;
+    if (venue_service_.getFacilities(facilities, err)) {
+        for (auto* n = facilities.get_head(); n; n = n->next) facilitiesCache_.push_back(n->data);
+    } else { report(u8"Không thể nạp cơ sở: " + err); return; }
     std::map<std::tuple<std::string, int, int, std::string>, long long>
         updatedPriceCache;
     LinkedList<VenuePriceRecord> prices;
@@ -66,38 +81,51 @@ void Facade::refreshCache() {
         for (auto* node = prices.get_head(); node != nullptr; node = node->next) {
             const VenuePriceRecord& price = node->data;
             updatedPriceCache[std::make_tuple(
-                price.ownerId, price.fieldSize, price.durationMinutes,
+                price.facilityKey(), price.fieldSize, price.durationMinutes,
                 price.startTime
             )] = price.priceVnd;
         }
         giaMaTranCache_.swap(updatedPriceCache);
     } else {
-        std::cerr << "Không thể nạp bảng giá sân: " << err << '\n';
+        report(u8"Không thể nạp bảng giá sân: " + err);
     }
 
     danhSachSan_.clear();
-    if (!loadAnhSan(err)) {
-        std::cerr << "Không thể nạp đường dẫn ảnh sân: " << err << '\n';
+    anhSanNapThanhCong_ = loadAnhSan(err);
+    if (!anhSanNapThanhCong_) {
+        // Ảnh là tài nguyên tùy chọn; không chặn đăng nhập và không ghi đè file hỏng.
+        Runtime::log("WARN", u8"Không thể nạp đường dẫn ảnh sân: " + err);
+        Widgets::ThemToast(u8"Không thể nạp ảnh sân; dùng giao diện mặc định.", Widgets::LoaiToast::CanhBao);
     }
     LinkedList<ReportFieldRecord> repFields;
     if (report_service_.loadFieldRecords(repFields, err)) {
         for (auto* n = repFields.get_head(); n; n = n->next) {
+            const auto it = std::find_if(facilitiesCache_.begin(), facilitiesCache_.end(), [&](const auto& f){
+                return f.facilityKey() == n->data.facilityId && f.ownerId == n->data.ownerUserId;
+            });
             danhSachSan_.push_back({n->data.fieldId, n->data.ownerUserId, n->data.name,
                                     n->data.size, static_cast<int>(n->data.hourlyRateVnd),
-                                    n->data.underMaintenance, n->data.rules, getAnhSan(n->data.fieldId)});
+                                    n->data.underMaintenance, n->data.rules, getAnhSan(n->data.fieldId),
+                                    n->data.facilityId, it == facilitiesCache_.end() ? n->data.facilityId : it->name,
+                                    it != facilitiesCache_.end() && it->active});
         }
     } else {
-        std::cerr << "Không thể nạp danh sách sân: " << err << '\n';
+        report(u8"Không thể nạp danh sách sân: " + err);
     }
 
     danhSachDonDat_.clear();
     LinkedList<ReportBookingRecord> repBookings;
     if (report_service_.loadBookingRecords(repBookings, err)) {
         for (auto* n = repBookings.get_head(); n; n = n->next) {
-            danhSachDonDat_.push_back(toBookingInfo(n->data));
+            auto b = toBookingInfo(n->data);
+            b.facilityId = n->data.facilityId;
+            for (const auto& f : facilitiesCache_) if (f.facilityKey() == b.facilityId) {
+                b.tenCoSo = f.name; break;
+            }
+            danhSachDonDat_.push_back(b);
         }
     } else {
-        std::cerr << "Không thể nạp lịch sử đặt sân: " << err << '\n';
+        report(u8"Không thể nạp lịch sử đặt sân: " + err);
     }
 
     for (const auto& kh : danhSachKhachHang_) {
@@ -106,7 +134,7 @@ void Facade::refreshCache() {
     danhSachKhachHang_.clear();
     LinkedList<Customer> customers;
     if (!customer_service_.getAllCustomers(customers, err)) {
-        std::cerr << "Không thể nạp danh sách khách hàng: " << err << '\n';
+        report(u8"Không thể nạp danh sách khách hàng: " + err);
     }
     for (auto* n = customers.get_head(); n; n = n->next) {
         KhachHangInfo kh{n->data.getUserId(), n->data.get_name(), n->data.get_phone_number(),
@@ -118,7 +146,7 @@ void Facade::refreshCache() {
     danhSachDanhGia_.clear();
     LinkedList<Review> reviews;
     if (!customer_service_.getAllReviews(reviews, err)) {
-        std::cerr << "Không thể nạp đánh giá: " << err << '\n';
+        report(u8"Không thể nạp đánh giá: " + err);
     }
     for (auto* n = reviews.get_head(); n; n = n->next) {
         danhSachDanhGia_.push_back({n->data.getReviewId(), n->data.getCustomerName(),
@@ -129,23 +157,29 @@ void Facade::refreshCache() {
     danhSachGiaiDau_.clear();
     LinkedList<Tournament> tourList;
     if (!tournament_service_.loadAllTournaments(tourList, err)) {
-        std::cerr << "Không thể nạp danh sách giải đấu: " << err << '\n';
+        report(u8"Không thể nạp danh sách giải đấu: " + err);
     }
     for (auto* n = tourList.get_head(); n; n = n->next) danhSachGiaiDau_.push_back(toGiaiDauInfo(n->data));
     hangDoiChoDuyet_ = TournamentService::taoHangDoiChoDuyet(tourList);
 }
-void Facade::loadData() {
+KetQua Facade::loadData() {
     if (!daNapDuLieu_) {
         refreshCache();
         daNapDuLieu_ = true;
     }
+    return {loiNapDuLieu_.empty(), loiNapDuLieu_};
 }
 
-void Facade::saveData() {
+KetQua Facade::saveData() {
+    if (!loiNapDuLieu_.empty()) return {false, u8"Không lưu cache vì lần nạp dữ liệu gần nhất gặp lỗi."};
+    // Không ghi đè file ảnh chưa đọc được. Các thao tác sửa ảnh đã lưu bền vững tại chỗ.
+    if (!anhSanNapThanhCong_) return {true, ""};
     std::string error;
     if (!saveAnhSan(error)) {
-        std::cerr << "Không thể lưu đường dẫn ảnh sân: " << error << '\n';
+        Runtime::log("ERROR", u8"Không thể lưu đường dẫn ảnh sân: " + error);
+        return {false, u8"Không thể lưu đường dẫn ảnh sân: " + error};
     }
+    return {true, ""};
 }
 
 }  // namespace GUI::App

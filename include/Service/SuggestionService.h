@@ -18,7 +18,7 @@ struct SlotSuggestion {
 };
 
 struct SuggestionRequest {
-    std::string ownerId;
+    std::string facilityId;
     std::string preferredFieldId;
     int fieldSize = 5;
     std::string date;

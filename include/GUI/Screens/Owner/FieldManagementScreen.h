@@ -41,6 +41,11 @@ private:
     // ==========================================
     // Tab a: Danh sách sân
     std::vector<GUI::App::SanBongInfo> danhSachSan_;
+    std::vector<VenueFacilityRecord> facilities_;
+    std::string coSoChon_;
+    bool coSoActive_ = false;
+    bool cho60_ = true, cho90_ = true;
+    int viewDuration_ = 90;
     std::vector<Widgets::TableColumn> tableColsSan_;
     std::vector<Widgets::TableRow> tableRowsSan_;
     Widgets::TableState tableStateSan_;

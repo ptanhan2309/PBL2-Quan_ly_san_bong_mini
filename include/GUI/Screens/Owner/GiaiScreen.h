@@ -25,6 +25,8 @@ public:
     void reloadViewModel();
 
 private:
+    std::vector<VenueFacilityRecord> facilities_;
+    std::string facilityFilter_;
     void renderTabDanhSachGiai();
     void renderTabYeuCauChoDuyet();
     void renderTabThemGiaiThuCong();

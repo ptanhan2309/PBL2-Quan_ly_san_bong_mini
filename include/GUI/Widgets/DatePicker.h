@@ -11,7 +11,8 @@ bool DatePicker(
     const char* id,
     std::string& dateStr,
     const char* loi = nullptr,
-    bool choPhepNgayQuaKhu = false
+    bool choPhepNgayQuaKhu = false,
+    float width = 0.0f
 );
 
 }  // namespace Widgets

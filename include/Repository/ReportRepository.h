@@ -12,6 +12,7 @@ struct ReportFieldRecord {
     long long hourlyRateVnd = 0;
     bool underMaintenance = false;
     std::string rules;
+    std::string facilityId{};
 };
 
 struct ReportBookingRecord {
@@ -28,6 +29,7 @@ struct ReportBookingRecord {
     long long amountVnd = 0;
     std::string status;
     std::string ownerUserId;
+    std::string facilityId{};
 };
 
 class VenueRepository;

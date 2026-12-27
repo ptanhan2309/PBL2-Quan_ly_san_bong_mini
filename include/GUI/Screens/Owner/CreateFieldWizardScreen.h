@@ -20,12 +20,11 @@ public:
 
 private:
     void renderProgressBar();
-    void renderStep1LoaiSan();
+    void renderStep1CoSo();
     void renderStep2SoLuong();
-    void renderStep3QuyDinh();
+    void renderStep3GioVaGia();
     void renderStep4XacNhan();
     void renderNavigationButtons();
-    void renderResultModal();
 
     // ==========================================
     // DỮ LIỆU VIEWMODEL
@@ -33,21 +32,23 @@ private:
     int currentStep_ = 1; // 1, 2, 3, 4
 
     // Bước 1: Loại sân (5, 7, 11)
-    int loaiSan_ = 5;
+    int counts_[3] = {1, 0, 0};
+    int rates_[3] = {200000, 300000, 500000};
+    std::string diaChi_, gioMo_ = "06:00", gioDong_ = "23:00";
+    bool cho60_ = true, cho90_ = true;
 
     // Bước 2: Số lượng sân cần tạo
-    int soLuong_ = 2;
+
 
     // Bước 3: Quy định sử dụng sân
     std::string quyDinh_;
 
     // Bước 4: Thông tin chủ sân (điền sẵn từ Session)
-    std::string tenChuSan_;
+
     std::string sdtChuSan_;
     std::string tenCoSo_;
 
     // Kết quả sau khi tạo
-    bool moPopupKetQua_ = false;
     std::vector<std::string> danhSachMaSanVuaTao_;
 
     std::function<void()> onHoanTatCallback_;

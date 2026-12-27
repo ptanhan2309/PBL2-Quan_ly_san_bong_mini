@@ -1,4 +1,5 @@
 #include "Core/DateTime.h"
+#include "Service/AvailabilityService.h"
 #include "Repository/VenueRepository.h"
 #include "VenueRepositoryInternal.h"
 #include <cstdio>
@@ -24,11 +25,12 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
          facilityNode != nullptr;
          facilityNode = facilityNode->next) {
         const VenueFacilityRecord& facility = facilityNode->data;
+        if (!facility.active) continue;
         bool hasActiveField = false;
         for (auto* fieldNode = fields.get_head();
              fieldNode != nullptr;
              fieldNode = fieldNode->next) {
-            if (fieldNode->data.ownerId == facility.ownerId &&
+            if (fieldNode->data.facilityKey() == facility.facilityKey() &&
                 fieldNode->data.status == 0) {
                 hasActiveField = true;
             }
@@ -39,7 +41,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                 for (auto* fieldNode = fields.get_head();
                      fieldNode != nullptr;
                      fieldNode = fieldNode->next) {
-                    if (fieldNode->data.ownerId == facility.ownerId &&
+                    if (fieldNode->data.facilityKey() == facility.facilityKey() &&
                         fieldNode->data.size == size) {
                         hasSize = true;
                     }
@@ -47,16 +49,17 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                 if (hasSize) continue;
                 VenueFieldRecord field;
                 field.ownerId = facility.ownerId;
+                field.facilityId = facility.facilityKey();
                 field.size = size;
                 field.name = "Sân " + std::to_string(size) + " người";
-                field.fieldId = "F-" + facility.ownerId + "-" +
+                field.fieldId = "F-" + facility.facilityKey() + "-" +
                     std::to_string(size);
                 bool duplicate = true;
                 int suffix = 1;
                 while (duplicate) {
                     duplicate = coField(fields, field.fieldId);
                     if (duplicate) {
-                        field.fieldId = "F-" + facility.ownerId + "-" +
+                        field.fieldId = "F-" + facility.facilityKey() + "-" +
                             std::to_string(size) + "-" + std::to_string(suffix++);
                     }
                 }
@@ -68,8 +71,10 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
 
         for (const int size : {5, 7, 11}) {
             for (const int duration : {60, 90}) {
-                for (int minute = 6 * 60;
-                     minute + duration <= 23 * 60;
+                const int opening = AvailabilityService::minutes(facility.openTime);
+                const int closing = AvailabilityService::minutes(facility.closeTime);
+                for (int minute = opening;
+                     minute >= 0 && minute + duration <= closing;
                      minute += 30) {
                     const std::string start = DateTime::formatMinutes(minute);
                     bool exists = false;
@@ -77,7 +82,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                          priceNode != nullptr;
                          priceNode = priceNode->next) {
                         const VenuePriceRecord& price = priceNode->data;
-                        if (price.ownerId == facility.ownerId &&
+                        if (price.facilityKey() == facility.facilityKey() &&
                             price.fieldSize == size &&
                             price.durationMinutes == duration &&
                             price.startTime == start) {
@@ -91,11 +96,19 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                     if (facility.ownerId != "US01") base += 50000LL;
                     VenuePriceRecord price;
                     price.ownerId = facility.ownerId;
+                    price.facilityId = facility.facilityKey();
                     price.fieldSize = size;
                     price.durationMinutes = duration;
                     price.startTime = start;
                     price.priceVnd = (base + (peak ? base / 2 : 0)) *
                                      duration / 60;
+                    for (auto* existing = prices.get_head(); existing; existing = existing->next) {
+                        if (facility.facilityKey() != facility.ownerId && existing->data.facilityKey() == facility.facilityKey() &&
+                            existing->data.fieldSize == size && existing->data.durationMinutes == duration) {
+                            price.priceVnd = existing->data.priceVnd;
+                            break;
+                        }
+                    }
                     prices.push_back(price);
                     pricesChanged = true;
                 }
@@ -136,7 +149,10 @@ bool VenueRepository::migrateLegacyData(std::string& error) const {
     for (auto* node = fieldLines.get_head(); node != nullptr; node = node->next) {
         LinkedList<std::string> parts;
         tachTruong(node->data, parts);
-        if (parts.size() != 6) needsMigration = true;
+        const auto* status = truongTai(parts, 4);
+        if (parts.size() != 6 && !(parts.size() == 7 && status &&
+            (*status == "ACTIVE" || *status == "INACTIVE" || *status == "MAINTENANCE")))
+            needsMigration = true;
     }
     for (auto* node = bookingLines.get_head(); node != nullptr; node = node->next) {
         LinkedList<std::string> parts;

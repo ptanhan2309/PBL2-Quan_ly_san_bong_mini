@@ -16,6 +16,8 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
+#include "GUI/Widgets/Table.h"
 #include "GUI/Widgets/DatePicker.h"
 #include "GUI/Widgets/ProgressBar.h"
 #include "GUI/Widgets/Toast.h"
@@ -49,7 +51,7 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
         }
 
         if (!tuKhoaCoSo_.empty()) {
-            if (ImGui::GetContentRegionAvail().x >= 140.0f) ImGui::SameLine(0.0f, 8.0f);
+            Widgets::CungHangNeuVua(140, 8);
             if (ImGui::Button(u8"\u2715 X\u00F3a l\u1ECDc##clear_facility_search")) {
                 tuKhoaCoSo_.clear();
             }
@@ -62,8 +64,8 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
         for (auto* node = danhSachCoSo_.get_head(); node != nullptr; node = node->next) {
             const VenueFacilityRecord& facility = node->data;
             if (!tuKhoaCoSo_.empty() &&
-                facility.name.find(tuKhoaCoSo_) == std::string::npos &&
-                facility.address.find(tuKhoaCoSo_) == std::string::npos) {
+                Widgets::TuKhoaThuong(facility.name).find(Widgets::TuKhoaThuong(tuKhoaCoSo_)) == std::string::npos &&
+                Widgets::TuKhoaThuong(facility.address).find(Widgets::TuKhoaThuong(tuKhoaCoSo_)) == std::string::npos) {
                 continue;
             }
             ++matchingCount;
@@ -87,7 +89,7 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
             return;
         }
 
-        float availableWidth = ImGui::GetContentRegionAvail().x - 18.0f;
+        float availableWidth = ImGui::GetContentRegionAvail().x;
         int numCols = static_cast<int>(availableWidth / 320.0f);
         if (numCols < 1) numCols = 1;
         if (numCols > 3) numCols = 3;
@@ -98,15 +100,15 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
             for (int pass = 0; pass < 2; ++pass) {
                 for (auto* node = danhSachCoSo_.get_head(); node != nullptr; node = node->next) {
                     const VenueFacilityRecord& facility = node->data;
-                    if ((soSanTheoCoSo_[facility.ownerId] > 0) != (pass == 0)) continue;
+                    if ((soSanTheoCoSo_[facility.facilityKey()] > 0) != (pass == 0)) continue;
                     if (!tuKhoaCoSo_.empty() &&
-                        facility.name.find(tuKhoaCoSo_) == std::string::npos &&
-                        facility.address.find(tuKhoaCoSo_) == std::string::npos) {
+                        Widgets::TuKhoaThuong(facility.name).find(Widgets::TuKhoaThuong(tuKhoaCoSo_)) == std::string::npos &&
+                        Widgets::TuKhoaThuong(facility.address).find(Widgets::TuKhoaThuong(tuKhoaCoSo_)) == std::string::npos) {
                         continue;
                     }
 
                     ImGui::TableNextColumn();
-                    renderTheCumSan(facility, soSanTheoCoSo_[facility.ownerId], giaThapNhatTheoCoSo_[facility.ownerId]);
+                    renderTheCumSan(facility, soSanTheoCoSo_[facility.facilityKey()], giaThapNhatTheoCoSo_[facility.facilityKey()]);
                 }
             }
             ImGui::EndTable();
@@ -115,14 +117,14 @@ void DatSanScreen::renderBuoc1ChonCoSo() {
 }
 
 void DatSanScreen::renderTheCumSan(const VenueFacilityRecord& facility, int fieldCount, long long lowestPrice) {
-    ImGui::PushID(facility.ownerId.c_str());
+    ImGui::PushID(facility.facilityKey().c_str());
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 12.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, GUI::Theme::Colors::Surface);
     ImGui::PushStyleColor(ImGuiCol_Border, GUI::Theme::Colors::Border);
 
-    std::string childId = "##card_" + facility.ownerId;
-    if (ImGui::BeginChild(childId.c_str(), ImVec2(0.0f, 310.0f), true, ImGuiWindowFlags_None)) {
+    std::string childId = "##card_" + facility.facilityKey();
+    if (ImGui::BeginChild(childId.c_str(), ImVec2(0.0f, std::max(310.0f, 110.0f + 9.0f * ImGui::GetTextLineHeightWithSpacing())), true, ImGuiWindowFlags_None)) {
         ImDrawList* drawList = ImGui::GetWindowDrawList();
 
         ImVec2 bannerP0 = ImGui::GetCursorScreenPos();
@@ -146,28 +148,17 @@ void DatSanScreen::renderTheCumSan(const VenueFacilityRecord& facility, int fiel
         ImFont* titleFont = GUI::Theme::getFonts().title;
         if (titleFont != nullptr) ImGui::PushFont(titleFont);
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
-        const auto oneLine = [](const std::string& value) {
-            const auto p = ImGui::GetCursorScreenPos();
-            const float width = ImGui::GetContentRegionAvail().x;
-            const float height = ImGui::GetTextLineHeight();
-            auto* dl = ImGui::GetWindowDrawList();
-            dl->PushClipRect(p, ImVec2(p.x+width,p.y+height), true);
-            dl->AddText(p, ImGui::GetColorU32(ImGuiCol_Text), value.c_str());
-            dl->PopClipRect();
-            ImGui::Dummy(ImVec2(width,height));
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",value.c_str());
-        };
-        oneLine(facility.name);
+        Widgets::TextFit(facility.name.c_str());
         ImGui::PopStyleColor();
         if (titleFont != nullptr) ImGui::PopFont();
 
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
-        oneLine(facility.address);
+        Widgets::TextFit(facility.address.c_str());
 
         if (!facility.openTime.empty() && !facility.closeTime.empty())
-            ImGui::Text(u8"• Giờ mở cửa: %s - %s", facility.openTime.c_str(), facility.closeTime.c_str());
+            ImGui::TextWrapped(u8"• Giờ mở cửa: %s - %s", facility.openTime.c_str(), facility.closeTime.c_str());
         else ImGui::TextUnformatted(u8"• Giờ mở cửa: Chưa cập nhật");
-        if (!facility.phone.empty()) ImGui::Text(u8"• Liên hệ: %s", facility.phone.c_str());
+        if (!facility.phone.empty()) ImGui::TextWrapped(u8"• Liên hệ: %s", facility.phone.c_str());
         ImGui::PopStyleColor();
 
         ImGui::PushStyleColor(ImGuiCol_Separator, GUI::Theme::Colors::Border);
@@ -206,11 +197,11 @@ void DatSanScreen::renderTheCumSan(const VenueFacilityRecord& facility, int fiel
 void DatSanScreen::renderBuoc2ChonSan() {
     Widgets::Card("choose_field", u8"Bước 2: Chọn loại sân và sân bóng cụ thể", [this]() {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
-        ImGui::Text(u8"Cơ sở đang chọn: %s", tenCoSoChon_.c_str());
+        ImGui::TextWrapped(u8"Cơ sở đang chọn: %s", tenCoSoChon_.c_str());
         ImGui::PopStyleColor();
 
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
-        ImGui::Text(u8"Địa chỉ: %s", diaChiCoSoChon_.c_str());
+        ImGui::TextWrapped(u8"Địa chỉ: %s", diaChiCoSoChon_.c_str());
         ImGui::PopStyleColor();
 
         ImGui::Spacing();
@@ -222,9 +213,12 @@ void DatSanScreen::renderBuoc2ChonSan() {
         ImGui::TextUnformatted(u8"Chọn loại sân bóng:");
         ImGui::Spacing();
 
+        bool first = true;
         for (const int size : {5, 7, 11}) {
             if (!loaiSanCoSan_[size]) continue;
 
+            if (!first) Widgets::CungHangNeuVua(160, 10);
+            first = false;
             bool isSelectedSize = (loaiSanChon_ == size);
             if (isSelectedSize) {
                 ImGui::PushStyleColor(ImGuiCol_Button,        GUI::Theme::Colors::PrimaryLight);
@@ -249,20 +243,20 @@ void DatSanScreen::renderBuoc2ChonSan() {
             ImGui::PopStyleVar(2);
             ImGui::PopStyleColor(4);
 
-            ImGui::SameLine(0.0f, 10.0f);
         }
-
-        ImGui::NewLine();
         ImGui::Spacing();
         ImGui::TextUnformatted(u8"Danh sách sân bóng thuộc loại đã chọn:");
         ImGui::Spacing();
 
         int shown = 0;
+        const float width = ImGui::GetContentRegionAvail().x;
+        const int cols = std::max(1, static_cast<int>((width + 10) / 250));
+        const float buttonWidth = (width - (cols - 1) * 10) / cols;
         for (auto* node = danhSachSan_.get_head(); node != nullptr;
              node = node->next) {
             const VenueFieldRecord& field = node->data;
             if (field.status != 0 || field.size != loaiSanChon_) continue;
-            ++shown;
+            if (shown++ % cols != 0) ImGui::SameLine(0, 10);
             ImGui::PushID(field.fieldId.c_str());
             const bool selected = (maSanChon_ == field.fieldId);
 
@@ -280,19 +274,18 @@ void DatSanScreen::renderBuoc2ChonSan() {
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
 
             std::string fieldBtnLabel = field.name + " (" + field.fieldId + ")";
-            if (ImGui::Button(fieldBtnLabel.c_str(), ImVec2(240.0f, 40.0f))) {
+            if (ImGui::Button(fieldBtnLabel.c_str(), ImVec2(buttonWidth, 40.0f))) {
                 maSanChon_ = field.fieldId;
                 tenSanChon_ = field.name;
                 loaiSanChon_ = field.size;
             }
 
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", fieldBtnLabel.c_str());
             ImGui::PopStyleVar(2);
             ImGui::PopStyleColor(4);
             ImGui::PopID();
-            ImGui::SameLine(0.0f, 10.0f);
         }
 
-        ImGui::NewLine();
         if (shown == 0) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
             ImGui::TextUnformatted(u8"Loại sân này hiện chưa có sân nào trống sẵn sàng phục vụ.");
@@ -310,18 +303,18 @@ void DatSanScreen::renderBuoc2ChonSan() {
             std::string imgPath = GUI::App::Facade::getInstance().getAnhSan(maSanChon_);
             ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.96f, 0.98f, 0.96f, 1.0f));
             ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-            if (ImGui::BeginChild("##field_photo_preview_box", ImVec2(0.0f, 66.0f), true)) {
+            if (ImGui::BeginChild("##field_photo_preview_box", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize)) {
                 ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::PrimaryDark);
-                ImGui::Text(u8"Thông tin sân đã chọn: %s (%s)", tenSanChon_.c_str(), maSanChon_.c_str());
+                ImGui::TextWrapped(u8"Thông tin sân đã chọn: %s (%s)", tenSanChon_.c_str(), maSanChon_.c_str());
                 ImGui::PopStyleColor();
 
                 if (!imgPath.empty()) {
                     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Success);
-                    ImGui::Text(u8"Ảnh thực tế: %s (Mặt sân cỏ đạt chuẩn chất lượng)", imgPath.c_str());
+                    ImGui::TextWrapped(u8"Đường dẫn ảnh sân: %s", imgPath.c_str());
                     ImGui::PopStyleColor();
                 } else {
                     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
-                    ImGui::TextUnformatted(u8"Chưa có ảnh thực tế riêng (áp dụng mặt cỏ tiêu chuẩn của cụm sân).");
+                    ImGui::TextWrapped(u8"Chưa có ảnh riêng của sân.");
                     ImGui::PopStyleColor();
                 }
             }
@@ -337,7 +330,7 @@ void DatSanScreen::renderBuoc2ChonSan() {
         }
 
         if (!maSanChon_.empty()) {
-            ImGui::SameLine(0.0f, 12.0f);
+            Widgets::CungHangNeuVua(260, 12);
             if (Widgets::NutChinh(u8"Tiếp tục chọn ngày và ca đá", ImVec2(260.0f, 38.0f))) {
                 buocHienTai_ = 3;
                 reloadSlots();

@@ -12,7 +12,7 @@ bool isCancelled(const std::string& status);
 bool isValidFieldSize(int size);
 bool isValidDuration(int duration);
 bool findPrice(const LinkedList<VenuePriceRecord>& prices,
-               const std::string& ownerId,
+               const std::string& facilityId,
                int fieldSize,
                int duration,
                const std::string& startTime,

@@ -11,6 +11,7 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/InputFields.h"
 #include "GUI/Widgets/Modal.h"
 #include "GUI/Widgets/ProgressBar.h"
@@ -34,14 +35,8 @@ std::string maHoaSDT(const std::string& sdt) {
 void KhachHangScreen::renderTabDanhGia() {
     // Khối 1: Thống kê điểm trung bình toàn cơ sở & từng sân
     Widgets::Card("card_tab_review_stats", u8"Thống kê điểm đánh giá chất lượng dịch vụ", [this]() {
-        float availW = ImGui::GetContentRegionAvail().x;
-        float leftW = 260.0f;
-        float rightW = availW - leftW - 20.0f;
-
-        // Cột trái: Điểm trung bình toàn cơ sở
-        ImGui::BeginGroup();
-        ImGui::PushItemWidth(leftW);
-
+        const float availW = ImGui::GetContentRegionAvail().x;
+        Widgets::HaiCot("review_stats", 220.0f, 300.0f, availW - 256.0f, [this]() {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
         ImGui::TextUnformatted(u8"Điểm trung bình toàn cụm sân:");
         ImGui::PopStyleColor();
@@ -63,34 +58,25 @@ void KhachHangScreen::renderTabDanhGia() {
         ImGui::Text(u8"Tổng số: %zu đánh giá", danhSachDanhGia_.size());
         ImGui::PopStyleColor();
 
-        ImGui::PopItemWidth();
-        ImGui::EndGroup();
-
-        ImGui::SameLine(0.0f, 20.0f);
-
-        // Cột phải: Điểm trung bình theo từng sân bằng thanh ngang ProgressBar có số
-        ImGui::BeginGroup();
-        ImGui::PushItemWidth(rightW);
-
+        }, [this]() {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-        ImGui::TextUnformatted(u8"Điểm đánh giá trung bình theo từng sân bóng:");
+        ImGui::TextWrapped(u8"Điểm đánh giá trung bình theo từng sân bóng:");
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
         for (const auto& item : diemTBTungSan_) {
             ImGui::Text(u8"Sân %s:", item.first.c_str());
-            ImGui::SameLine(90.0f);
+            Widgets::CungHangNeuVua(220.0f);
 
             float ratio = item.second / 5.0f;
             char barLabel[32];
             std::snprintf(barLabel, sizeof(barLabel), "%.1f / 5.0", item.second);
 
-            Widgets::ProgressBar(ratio, barLabel, ImVec2(rightW - 100.0f, 30.0f), GUI::Theme::Colors::GoldAccent);
+            Widgets::ProgressBar(ratio, barLabel, ImVec2(-1, 16.0f), GUI::Theme::Colors::GoldAccent);
             ImGui::Spacing();
         }
 
-        ImGui::PopItemWidth();
-        ImGui::EndGroup();
+        });
     });
 
     ImGui::Spacing();
@@ -108,7 +94,7 @@ void KhachHangScreen::renderTabDanhGia() {
             u8"2 sao",
             u8"1 sao"
         };
-        ImGui::SetNextItemWidth(180.0f);
+        ImGui::SetNextItemWidth(Widgets::RongVua(180));
         if (ImGui::BeginCombo("##combo_filter_stars", filterLabels[locSoSao_])) {
             for (int i = 0; i < 6; ++i) {
                 bool isSelected = (locSoSao_ == i);
@@ -118,14 +104,14 @@ void KhachHangScreen::renderTabDanhGia() {
             }
             ImGui::EndCombo();
         }
-        ImGui::SameLine(0.0f, 20.0f);
+        Widgets::CungHangNeuVua(410, 20);
         ImGui::TextUnformatted(u8"Lọc theo sân:");
         ImGui::SameLine();
         std::string selectedFieldLabel = locSanIndex_ == 0
             ? u8"Tất cả sân"
             : danhSachSan_[static_cast<size_t>(locSanIndex_ - 1)].maSan + " - " +
                   danhSachSan_[static_cast<size_t>(locSanIndex_ - 1)].tenSan;
-        ImGui::SetNextItemWidth(280.0f);
+        ImGui::SetNextItemWidth(Widgets::RongVua(280));
         if (ImGui::BeginCombo("##combo_filter_field", selectedFieldLabel.c_str())) {
             if (ImGui::Selectable(u8"Tất cả sân", locSanIndex_ == 0)) {
                 locSanIndex_ = 0;
@@ -166,19 +152,20 @@ void KhachHangScreen::renderTabDanhGia() {
             ImGui::BeginGroup();
 
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-            ImGui::Text("%s (%s)", dg.tenKhach.c_str(), maHoaSDT(dg.sdt).c_str());
+            ImGui::TextWrapped("%s (%s)", dg.tenKhach.c_str(), maHoaSDT(dg.sdt).c_str());
             ImGui::PopStyleColor();
 
-            ImGui::SameLine();
+            Widgets::CungHangNeuVua(ImGui::CalcTextSize(dg.maSan.c_str()).x + 60);
             Widgets::BadgeTrong((u8"Sân " + dg.maSan).c_str());
 
-            ImGui::SameLine();
+            Widgets::CungHangNeuVua(ImGui::CalcTextSize(dg.ngayGui.c_str()).x + 60);
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
             ImGui::Text(u8"| Ngày: %s", dg.ngayGui.c_str());
             ImGui::PopStyleColor();
 
             // Vẽ số sao
-            Widgets::StarRating(nullptr, ("dg_star_" + dg.id).c_str(), const_cast<int&>(dg.soSao), true, 16.0f);
+            int score = dg.soSao;
+            Widgets::StarRating(nullptr, ("dg_star_" + dg.id).c_str(), score, true, 16.0f);
 
             // Nội dung nhận xét
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);

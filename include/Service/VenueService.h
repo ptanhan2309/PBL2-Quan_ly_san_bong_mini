@@ -33,24 +33,24 @@ public:
     explicit VenueService(const VenueRepository& repository);
 
     bool initializeStorage(std::string& error) const;
-    int getFacilitySlotDuration(const std::string& ownerId, std::string& error) const;
-    bool getFacilitySlots(const std::string& ownerId,
+    int getFacilitySlotDuration(const std::string& facilityId, std::string& error) const;
+    bool getFacilitySlots(const std::string& facilityId,
                           LinkedList<VenueSlotRecord>& outSlots,
-                          std::string& error) const;
+                          std::string& error, int duration = 0) const;
     bool getPriceMatrix(LinkedList<VenuePriceRecord>& prices,
                         std::string& error) const;
     bool loadFieldImages(LinkedList<VenueFieldImageRecord>& records,
                          std::string& error) const;
     bool saveFieldImages(const LinkedList<VenueFieldImageRecord>& records,
                          std::string& error) const;
-    bool getMatrixPrice(const std::string& ownerId, int fieldSize,
+    bool getMatrixPrice(const std::string& facilityId, int fieldSize,
                         int durationMinutes, const std::string& startTime,
                         long long& outPrice, std::string& error) const;
     bool getFacilities(LinkedList<VenueFacilityRecord>& facilities,
                        std::string& error) const;
-    bool getLowestPrice(const std::string& ownerId, long long& priceVnd,
+    bool getLowestPrice(const std::string& facilityId, long long& priceVnd,
                         std::string& error) const;
-    bool getFields(const std::string& ownerId, int fieldSize,
+    bool getFields(const std::string& facilityId, int fieldSize,
                    bool includeUnavailable,
                    LinkedList<VenueFieldRecord>& fields,
                    std::string& error) const;
@@ -60,13 +60,22 @@ public:
     bool setFieldPrice(const std::string& requesterOwnerId, int fieldSize,
                        int durationMinutes, const std::string& startTime,
                        long long priceVnd, std::string& error,
-                       bool allStarts = false) const;
+                       bool allStarts = false, const std::string& facilityId = "") const;
     bool updateFacilityHours(const std::string& requesterOwnerId,
                              const std::string& openTime,
                              const std::string& closeTime,
                              bool allows60Minutes,
                              bool allows90Minutes,
-                             std::string& error) const;
+                             std::string& error, const std::string& facilityId = "") const;
+    bool createFacility(const std::string& requesterOwnerId, VenueFacilityRecord facility,
+                        const int (&counts)[3], const long long (&rates)[3],
+                        const std::string& rules, std::string& outFacilityId,
+                        LinkedList<std::string>& outFields, std::string& error) const;
+    bool setFacilityActive(const std::string& requesterOwnerId, const std::string& facilityId,
+                           bool active, std::string& error) const;
+    bool addFields(const std::string& requesterOwnerId, const std::string& facilityId,
+                   int size, int count, const std::string& rules,
+                   LinkedList<std::string>& outFields, std::string& error) const;
     bool createField(const std::string& requesterOwnerId,
                      const VenueFieldRecord& field,
                      std::string& error) const;

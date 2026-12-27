@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <vector>
+#include <utility>
 #include <imgui.h>
 
 #include "GUI/Theme/Fonts.h"
@@ -19,6 +20,7 @@ struct ToastItem {
 };
 
 std::vector<ToastItem> s_Toasts;
+std::function<void(const std::string&)> s_ErrorLogHandler;
 
 }  // namespace
 
@@ -30,7 +32,12 @@ void ToastThanhCong(const std::string& noiDung) {
     ThemToast(noiDung, LoaiToast::ThanhCong, 3.0f);
 }
 
+void SetErrorLogHandler(std::function<void(const std::string&)> handler) {
+    s_ErrorLogHandler = std::move(handler);
+}
+
 void ToastLoi(const std::string& noiDung) {
+    if (s_ErrorLogHandler) s_ErrorLogHandler(noiDung);
     ThemToast(noiDung, LoaiToast::Loi, 3.0f);
 }
 
@@ -60,11 +67,12 @@ void RenderToasts() {
     );
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    float toastWidth = 340.0f;
+    float toastWidth = std::max(1.0f, std::min(340.0f, viewport->WorkSize.x - 48.0f));
     float posX = viewport->WorkPos.x + viewport->WorkSize.x - toastWidth - 24.0f;
     float posY = viewport->WorkPos.y + 24.0f;
 
-    for (size_t i = 0; i < s_Toasts.size(); ++i) {
+    for (size_t i = s_Toasts.size() > 3 ? s_Toasts.size() - 3 : 0; i < s_Toasts.size(); ++i) {
+        if (posY + 80.0f > viewport->WorkPos.y + viewport->WorkSize.y) break;
         const auto& t = s_Toasts[i];
 
         float alpha = 1.0f;
@@ -81,7 +89,7 @@ void RenderToasts() {
                                  ImGuiWindowFlags_AlwaysAutoResize |
                                  ImGuiWindowFlags_NoSavedSettings |
                                  ImGuiWindowFlags_NoFocusOnAppearing |
-                                 ImGuiWindowFlags_NoNav |
+                                 ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs |
                                  ImGuiWindowFlags_NoMove;
 
         std::string windowId = "##Toast_" + std::to_string(i);
@@ -126,14 +134,12 @@ void RenderToasts() {
             ImGui::Spacing();
 
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
-            ImGui::PushTextWrapPos(toastWidth - 14.0f);
-            ImGui::TextUnformatted(t.noiDung.c_str());
-            ImGui::PopTextWrapPos();
+            ImGui::TextWrapped("%s", t.noiDung.c_str());
             ImGui::PopStyleColor();
 
             posY += ImGui::GetWindowHeight() + 10.0f;
-            ImGui::End();
         }
+        ImGui::End();
 
         ImGui::PopStyleVar(3);
     }

@@ -8,6 +8,7 @@
 #include "GUI/Theme/Theme.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/InputFields.h"
+#include "GUI/Widgets/Layout.h"
 
 namespace Widgets {
 
@@ -39,13 +40,14 @@ bool TimePicker(
     const char* label,
     const char* id,
     std::string& timeStr,
-    const char* loi
+    const char* loi,
+    float width
 ) {
     ImGui::PushID(id);
 
     if (label != nullptr && label[0] != '\0') {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-        ImGui::TextUnformatted(label);
+        ImGui::TextWrapped("%s", label);
         ImGui::PopStyleColor();
         ImGui::Spacing();
     }
@@ -56,12 +58,10 @@ bool TimePicker(
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.5f);
     }
 
-    float nutGioWidth = 76.0f;
-    float availWidth = ImGui::GetContentRegionAvail().x;
-    float timeInputWidth = std::max(
-        1.0f,
-        availWidth - nutGioWidth - ImGui::GetStyle().ItemSpacing.x
-    );
+    const float availWidth = RongVua(width );
+    const float nutGioWidth = std::min(76.0f, availWidth);
+    const bool canInline = availWidth >= nutGioWidth + 100.0f + ImGui::GetStyle().ItemSpacing.x;
+    const float timeInputWidth = canInline ? availWidth - nutGioWidth - ImGui::GetStyle().ItemSpacing.x : availWidth;
     bool changed = InputText(
         nullptr,
         "##time_txt_id",
@@ -76,14 +76,15 @@ bool TimePicker(
         ImGui::PopStyleColor();
     }
 
-    ImGui::SameLine();
+    if (canInline) ImGui::SameLine();
 
     // Nút mở popup chọn giờ
     ImGui::PushStyleColor(ImGuiCol_Button, GUI::Theme::Colors::WhiteCard);
     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::GrassGreen);
     ImGui::PushStyleColor(ImGuiCol_Border, GUI::Theme::Colors::InputBorder);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-    if (ImGui::Button(u8"Giờ", ImVec2(nutGioWidth, 0.0f))) {
+    const bool opened = ImGui::Button(u8"Giờ", ImVec2(nutGioWidth, 0.0f));
+    if (opened) {
         ImGui::OpenPopup("##TimePickerPopup");
     }
     ImGui::PopStyleVar();
@@ -97,6 +98,7 @@ bool TimePicker(
     ImGuiID hourId = ImGui::GetID("tp_hour");
     ImGuiID minId  = ImGui::GetID("tp_min");
 
+    if (opened) { storage->SetInt(hourId, curH); storage->SetInt(minId, curM); }
     int selH = storage->GetInt(hourId, curH);
     int selM = storage->GetInt(minId, curM);
 

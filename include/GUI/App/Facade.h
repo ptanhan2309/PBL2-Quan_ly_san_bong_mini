@@ -51,6 +51,9 @@ struct SanBongInfo {
     bool dangBaoTri = false; // true: bảo trì, false: sẵn sàng
     std::string quyDinh;     // Quy định sử dụng sân
     std::string hinhAnh;     // Đường dẫn ảnh sân bóng do chủ sân upload
+    std::string facilityId{};
+    std::string tenCoSo{};
+    bool coSoHoatDong = true;
 };
 // Cấu trúc dữ liệu Khung giờ
 struct KhungGioInfo {
@@ -73,6 +76,8 @@ struct DonDatSanInfo {
     int giaTien = 0;
     std::string trangThai;   // "Đã xác nhận", "Đã hoàn thành", "Đã hủy"
     std::string gioBatDau;
+    std::string facilityId{};
+    std::string tenCoSo{};
 };
 // Cấu trúc dữ liệu Khách hàng
 struct KhachHangInfo {
@@ -123,9 +128,9 @@ public:
     // ==========================================
     // 1. KHỞI TẠO VÀ LƯU TRỮ DỮ LIỆU
     // ==========================================
-        void loadData();
+    KetQua loadData();
     void refreshCache();
-    void saveData();
+    KetQua saveData();
 
     // Tuong thich nguoc
     void napDuLieu() { loadData(); }
@@ -156,13 +161,20 @@ public:
         ReportDashboardMetrics& metrics,
         LinkedList<ReportRevenueDay>& doanhThuTheoNgay,
         LinkedList<ReportBookingRecord>& luotDatGanDay,
-        std::string& error
+        std::string& error, const std::string& facilityId = ""
     ) const;
+    std::vector<VenueFacilityRecord> getCoSoCuaChuSan() const;
+    std::string getCoSoDangChon() const;
+    bool chonCoSo(const std::string& id);
+    KetQua taoCumSan(VenueFacilityRecord facility, const int (&counts)[3],
+                     const long long (&rates)[3], const std::string& rules,
+                     std::vector<std::string>& outFields);
+    KetQua doiTrangThaiCoSo(bool active);
     bool getDanhSachCoSo(LinkedList<VenueFacilityRecord>& facilities,
                          std::string& error) const;
     bool getGiaThapNhatCoSo(const std::string& ownerId, long long& giaVnd,
                             std::string& error) const;
-    bool getDanhSachSanTheoChuSan(const std::string& ownerId, int loaiSan,
+    bool getDanhSachSanTheoCoSo(const std::string& ownerId, int loaiSan,
                                   bool gomSanKhongNhanDat,
                                   LinkedList<VenueFieldRecord>& fields,
                                   std::string& error) const;
@@ -187,7 +199,7 @@ public:
     // 4. QUẢN LÝ SÂN BÓNG (CRUD & WIZARD)
     // ==========================================
     std::vector<SanBongInfo> getDanhSachSanBong() const;
-    std::vector<SanBongInfo> getDanhSachSanBongCuaChuSan() const;
+    std::vector<SanBongInfo> getDanhSachSanBongCuaChuSan(bool allFacilities = false) const;
     SanBongInfo* getSanBong(const std::string& maSan);
     KetQua taoNhieuSan(
         int loaiSan,
@@ -203,7 +215,7 @@ public:
     // ==========================================
     // 5. KHUNG GIỜ VÀ GIÁ THUÊ MA TRẬN
     // ==========================================
-    std::vector<KhungGioInfo> getDanhSachKhungGio() const;
+    std::vector<KhungGioInfo> getDanhSachKhungGio(int duration = 0) const;
     KetQua sinhKhungGioTuDong(
         const std::string& gioMo,
         const std::string& gioDong,
@@ -216,13 +228,13 @@ public:
         int giaMoi,
         bool apDungTatCaCungLoai
     );
-    std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> getTinhTrangSlotTheoNgay(const std::string& ngay);
+    std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> getTinhTrangSlotTheoNgay(const std::string& ngay, int duration = 0);
     // ==========================================
     // 6. QUẢN LÝ KHÁCH HÀNG & ĐÁNH GIÁ
     // ==========================================
     // LÝ DO CHỌN HashTable: Tra cứu khách hàng theo SĐT trong O(1) thời gian trung bình
     std::vector<KhachHangInfo> getDanhSachKhachHang() const;
-    std::vector<KhachHangInfo> getDanhSachKhachHangCuaChuSan() const;
+    std::vector<KhachHangInfo> getDanhSachKhachHangCuaChuSan(const std::string& facilityId = "") const;
     KhachHangInfo* timKhachHangTheoSDT(const std::string& sdt);
     // LÝ DO CHỌN LinkedList: Danh sách đánh giá mới nhất thêm vào đầu danh sách với O(1)
     std::vector<DanhGiaInfo> getDanhSachDanhGia() const;
@@ -232,8 +244,8 @@ public:
     std::vector<DonDatSanInfo> getLichSuDatCuaKhach(const std::string& sdt) const;
     std::vector<DanhGiaInfo> getDanhGiaCuaKhach(const std::string& sdt) const;
     // LÝ DO CHỌN: Chi tiết khách trong màn hình chủ sân chỉ gồm dữ liệu ở sân của chủ đó.
-    std::vector<DonDatSanInfo> getLichSuDatCuaKhachCuaChuSan(const std::string& sdt) const;
-    std::vector<DanhGiaInfo> getDanhGiaCuaKhachCuaChuSan(const std::string& sdt) const;
+    std::vector<DonDatSanInfo> getLichSuDatCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId = "") const;
+    std::vector<DanhGiaInfo> getDanhGiaCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId = "") const;
     // ==========================================
     // 7. QUẢN LÝ GIẢI ĐẤU & SỰ KIỆN SÂN BÓNG
     // ==========================================
@@ -314,8 +326,11 @@ private:
     // tự động đồng bộ lại sau mỗi thao tác ghi, tuyệt đối không đọc file mỗi frame.
     LinkedList<std::shared_ptr<User>> danhSachUser_;
     bool daNapDuLieu_ = false;
+    bool anhSanNapThanhCong_ = false;
+    std::string loiNapDuLieu_;
     // Bộ nhớ quản lý sân bóng, khung giờ, bảng giá
     std::vector<SanBongInfo> danhSachSan_;
+    std::vector<VenueFacilityRecord> facilitiesCache_;
     std::vector<DonDatSanInfo> danhSachDonDat_;
     // Bộ nhớ quản lý khách hàng và đánh giá
     std::vector<KhachHangInfo> danhSachKhachHang_;

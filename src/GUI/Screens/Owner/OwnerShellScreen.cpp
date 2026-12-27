@@ -120,7 +120,7 @@ void OwnerShellScreen::renderSidebar() {
     std::vector<Widgets::SidebarItem> menuItems = {
         {"0", "dashboard", u8"Tổng quan"},
         {"1", "pitch", u8"Sân bóng"},
-        {"2", "plus", u8"Khởi tạo sân"},
+        {"2", "plus", u8"Khởi tạo cụm sân"},
         {"3", "users", u8"Khách hàng"},
         {"4", "trophy", u8"Giải đấu"}
     };
@@ -148,7 +148,7 @@ void OwnerShellScreen::renderTopBar() {
     const char* tabTitles[] = {
         u8"Tổng quan",
         u8"Sân bóng",
-        u8"Khởi tạo sân",
+        u8"Khởi tạo cụm sân",
         u8"Khách hàng",
         u8"Giải đấu"
     };

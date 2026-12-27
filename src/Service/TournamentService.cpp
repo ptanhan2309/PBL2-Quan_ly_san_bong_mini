@@ -105,9 +105,9 @@ bool TournamentService::validateSchedule(const Tournament& tournament,
         return false;
     }
     const auto* facility = facilities.findIf([field](const VenueFacilityRecord& facility) {
-        return facility.ownerId == field->ownerId;
+        return facility.facilityKey() == field->facilityKey() && facility.ownerId == field->ownerId;
     });
-    if (!facility) {
+    if (!facility || !facility->active) {
         error = u8"Không tìm thấy cơ sở của sân " + field->fieldId + ".";
         return false;
     }

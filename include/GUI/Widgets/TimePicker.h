@@ -10,7 +10,8 @@ bool TimePicker(
     const char* label,
     const char* id,
     std::string& timeStr,
-    const char* loi = nullptr
+    const char* loi = nullptr,
+    float width = 0.0f
 );
 
 }  // namespace Widgets

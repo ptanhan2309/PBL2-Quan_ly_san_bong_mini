@@ -5,12 +5,14 @@
 #include <string>
 #include <vector>
 #include <imgui.h>
+#include "GUI/Widgets/FacilityPicker.h"
 
 #include "Core/DateTime.h"
 #include "GUI/Theme/Theme.h"
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/ComboRadio.h"
 #include "GUI/Widgets/DatePicker.h"
 #include "GUI/Widgets/FormValidator.h"
@@ -30,7 +32,7 @@ void GiaiScreen::onEnter() {
     daGuiYeuCau_ = false;
     tableColsGiai_ = {
         {u8"Mã giải", 90.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Tên giải đấu", 230.0f, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Tên giải đấu", 230.0f, ImGuiTableColumnFlags_WidthStretch},
         {u8"Khách đặt", 150.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Số điện thoại", 130.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Bắt đầu", 110.0f, ImGuiTableColumnFlags_WidthFixed},
@@ -57,8 +59,16 @@ void GiaiScreen::reloadViewModel() {
 
     // 1. Nạp danh sách giải đấu toàn bộ
     // LÝ DO CHỌN: LinkedList lưu trữ danh sách giải đấu cho phép chèn và xóa phần tử ở mọi vị trí với O(1)
+    facilities_ = facade.getCoSoCuaChuSan();
+    facilityFilter_ = facade.getCoSoDangChon();
     danhSachGiai_ = facade.getDanhSachGiaiDau();
     danhSachChoDuyet_ = facade.getYeuCauGiaiDauChoDuyet();
+    const auto scopedFields = facade.getDanhSachSanBongCuaChuSan();
+    const auto outside = [&](const auto& g) {
+        return std::none_of(scopedFields.begin(), scopedFields.end(), [&](const auto& f){ return f.maSan == g.maSan; });
+    };
+    danhSachGiai_.erase(std::remove_if(danhSachGiai_.begin(), danhSachGiai_.end(), outside), danhSachGiai_.end());
+    danhSachChoDuyet_.erase(std::remove_if(danhSachChoDuyet_.begin(), danhSachChoDuyet_.end(), outside), danhSachChoDuyet_.end());
 
     // 2. Chuyển đổi sang TableRows cho Tab 1
     tableRowsGiai_.clear();
@@ -75,6 +85,7 @@ void GiaiScreen::reloadViewModel() {
             tenTrangThai(g.trangThai),
             "" // Cột thao tác vẽ tùy chỉnh
         };
+        row.khoaSapXep = {"", "", "", "", DateTime::toIsoDate(g.ngayBatDau), DateTime::toIsoDate(g.ngayKetThuc)};
         tableRowsGiai_.push_back(row);
     }
 
@@ -119,6 +130,11 @@ void GiaiScreen::reloadViewModel() {
 }
 
 void GiaiScreen::render() {
+    if (Widgets::FacilityPicker("##tournament_facility", facilities_, facilityFilter_)) {
+        if (GUI::App::Facade::getInstance().chonCoSo(facilityFilter_)) {
+            formIndexSan_ = 0; formIndexKhungGio_ = 0; reloadViewModel();
+        }
+    }
     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS hiển thị TextPrimary tương phản cao trên nền Surface
     if (ImGui::BeginTabBar("##GiaiTabBar", ImGuiTabBarFlags_None)) {
         if (ImGui::BeginTabItem(u8"Danh sách giải đấu")) {
@@ -128,7 +144,7 @@ void GiaiScreen::render() {
 
         // Tab có hiển thị số lượng yêu cầu chờ duyệt
         std::string tabDuyetTitle = u8"Yêu cầu chờ duyệt (" + std::to_string(danhSachChoDuyet_.size()) + u8")";
-        if (ImGui::BeginTabItem(tabDuyetTitle.c_str())) {
+        if (ImGui::BeginTabItem((tabDuyetTitle + "###pending_tournaments").c_str())) {
             renderTabYeuCauChoDuyet();
             ImGui::EndTabItem();
         }
@@ -167,6 +183,7 @@ void GiaiScreen::renderTabDanhSachGiai() {
             tableStateGiai_,
             [this](const Widgets::TableRow& row, int col) {
                 if (col == 6) {
+                    Widgets::CanGiuaHang(24);
                     // Cột Trạng thái Badge
                     const std::string& tt = row.oDuLieu[6];
                     if (tt == u8"Chờ duyệt") {
@@ -181,6 +198,7 @@ void GiaiScreen::renderTabDanhSachGiai() {
                         Widgets::Badge(tt.c_str(), GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::DarkText);
                     }
                 } else if (col == 7) {
+                    Widgets::CanGiuaHang(24);
                     // Cột Thao tác: Sửa / Hủy
                     const auto& status = row.oDuLieu[6];
                     if (status == u8"Đã hủy" || status == u8"Bị từ chối" || status == u8"Đã kết thúc") {
@@ -205,8 +223,7 @@ void GiaiScreen::renderTabDanhSachGiai() {
                         Widgets::MoModalXacNhan(u8"Xác nhận hủy giải đấu");
                     }
                 } else {
-                    if (col == 1) ImGui::TextWrapped("%s", row.oDuLieu[col].c_str());
-                    else ImGui::TextUnformatted(row.oDuLieu[col].c_str());
+                    Widgets::TextCell(row.oDuLieu[col].c_str());
                 }
             }
         );
@@ -223,7 +240,7 @@ void GiaiScreen::renderTabYeuCauChoDuyet() {
         }
 
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
-        ImGui::Text(u8"Có %zu yêu cầu đang chờ phê duyệt. Khi bấm Duyệt, hệ thống sẽ tự động kiểm tra trùng lịch sân bóng.", danhSachChoDuyet_.size());
+        ImGui::TextWrapped(u8"Có %zu yêu cầu đang chờ phê duyệt. Khi bấm Duyệt, hệ thống sẽ tự động kiểm tra trùng lịch sân bóng.", danhSachChoDuyet_.size());
         ImGui::PopStyleColor();
         ImGui::Spacing();
         ImGui::Spacing();
@@ -233,16 +250,15 @@ void GiaiScreen::renderTabYeuCauChoDuyet() {
             std::string subTitle = g.maGiai + " - " + g.tenGiai;
 
             Widgets::Card(subCardId.c_str(), subTitle.c_str(), [this, &g]() {
-                ImGui::Columns(2, nullptr, false);
-                ImGui::SetColumnWidth(0, 360.0f);
+                Widgets::HaiCot("pending_split", 300, 300, ImGui::GetContentRegionAvail().x * 0.5f - 8, [&g]() {
 
-                ImGui::Text(u8"• Người đặt: %s", g.tenKhachDat.c_str());
-                ImGui::Text(u8"• Số điện thoại: %s", g.sdtKhach.c_str());
-                ImGui::Text(u8"• Sân đăng ký: %s", g.maSan.c_str());
-                ImGui::Text(u8"• Khung giờ: %s", g.khungGio.c_str());
-                ImGui::Text(u8"• Thời gian thi đấu: %s  ->  %s", g.ngayBatDau.c_str(), g.ngayKetThuc.c_str());
+                ImGui::TextWrapped(u8"• Người đặt: %s", g.tenKhachDat.c_str());
+                ImGui::TextWrapped(u8"• Số điện thoại: %s", g.sdtKhach.c_str());
+                ImGui::TextWrapped(u8"• Sân đăng ký: %s", g.maSan.c_str());
+                ImGui::TextWrapped(u8"• Khung giờ: %s", g.khungGio.c_str());
+                ImGui::TextWrapped(u8"• Thời gian thi đấu: %s  ->  %s", g.ngayBatDau.c_str(), g.ngayKetThuc.c_str());
 
-                ImGui::NextColumn();
+                }, [this, &g]() {
 
                 ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
                 ImGui::TextUnformatted(u8"Điều lệ / Ghi chú sự kiện:");
@@ -263,7 +279,7 @@ void GiaiScreen::renderTabYeuCauChoDuyet() {
                     Widgets::MoModalXacNhan(u8"Xác nhận phê duyệt giải đấu");
                 }
 
-                ImGui::SameLine(0.0f, 12.0f);
+                Widgets::CungHangNeuVua(120, 12);
 
                 if (Widgets::NutNguyHiem(btnRejectId.c_str(), ImVec2(120.0f, 32.0f))) {
                     maGiaiCanTuChoi_ = g.maGiai;
@@ -271,7 +287,7 @@ void GiaiScreen::renderTabYeuCauChoDuyet() {
                     Widgets::MoModalXacNhan(u8"Nhập lý do từ chối yêu cầu");
                 }
 
-                ImGui::Columns(1);
+                });
             });
 
             ImGui::Spacing();

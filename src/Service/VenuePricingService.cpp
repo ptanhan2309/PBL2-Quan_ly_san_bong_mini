@@ -7,7 +7,7 @@ VenuePricingService::VenuePricingService(const VenueRepository& repository)
     : repository_(repository) {}
 
 bool VenuePricingService::getMatrixPrice(
-    const std::string& ownerId,
+    const std::string& facilityId,
     int fieldSize,
     int durationMinutes,
     const std::string& startTime,
@@ -18,7 +18,7 @@ bool VenuePricingService::getMatrixPrice(
     LinkedList<VenuePriceRecord> prices;
     if (!repository_.loadPrices(prices, error)) return false;
     return VenueRules::findPrice(
-        prices, ownerId, fieldSize, durationMinutes, startTime, outPrice
+        prices, facilityId, fieldSize, durationMinutes, startTime, outPrice
     );
 }
 
@@ -30,7 +30,7 @@ bool VenuePricingService::getPriceMatrix(
 }
 
 bool VenuePricingService::getLowestPrice(
-    const std::string& ownerId,
+    const std::string& facilityId,
     long long& priceVnd,
     std::string& error
 ) const {
@@ -39,7 +39,7 @@ bool VenuePricingService::getLowestPrice(
     priceVnd = 0;
     for (auto* node = prices.get_head(); node != nullptr; node = node->next) {
         const VenuePriceRecord& price = node->data;
-        if (price.ownerId == ownerId &&
+        if (price.facilityKey() == facilityId &&
             (priceVnd == 0 || price.priceVnd < priceVnd)) {
             priceVnd = price.priceVnd;
         }
@@ -54,7 +54,7 @@ bool VenuePricingService::setFieldPrice(
     const std::string& startTime,
     long long priceVnd,
     std::string& error,
-    bool allStarts
+    bool allStarts, const std::string& facilityId
 ) const {
     error.clear();
     if (!VenueRules::isValidFieldSize(fieldSize) ||
@@ -70,16 +70,17 @@ bool VenuePricingService::setFieldPrice(
         !repository_.loadPrices(prices, error)) {
         return false;
     }
+    const std::string target = facilityId.empty() ? requesterOwnerId : facilityId;
     bool ownerExists = false;
     for (auto* node = facilities.get_head(); node != nullptr; node = node->next) {
-        ownerExists = ownerExists || node->data.ownerId == requesterOwnerId;
+        ownerExists = ownerExists || (node->data.ownerId == requesterOwnerId && node->data.facilityKey() == target);
     }
     if (!ownerExists) {
         error = "Không có quyền sửa bảng giá của cơ sở này.";
         return false;
     }
     const auto matchesPrice = [&](const VenuePriceRecord& price) {
-        return price.ownerId == requesterOwnerId && price.fieldSize == fieldSize &&
+        return price.ownerId == requesterOwnerId && price.facilityKey() == target && price.fieldSize == fieldSize &&
                price.durationMinutes == durationMinutes &&
                (allStarts || price.startTime == startTime);
     };
@@ -105,7 +106,7 @@ bool VenuePricingService::setFieldPrice(
         }
     } else if (!updated) {
         prices.push_back({
-            requesterOwnerId, fieldSize, durationMinutes, startTime, priceVnd
+            requesterOwnerId, fieldSize, durationMinutes, startTime, priceVnd, target
         });
     }
     return repository_.savePrices(prices, error);

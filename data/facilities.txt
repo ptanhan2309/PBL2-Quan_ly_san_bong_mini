@@ -1,0 +1,4 @@
+US01|US01|Cụm sân Sao Vàng|123 Nguyễn Huệ, Đà Nẵng|0901234567|06:00|23:00|1|0|1
+US06|US06|Sân cỏ Bóng Hồng|36 đường SikSeven|0777048537|06:00|23:00|1|1|1
+US09|US09|Sân Nhà Bắc Sơn|33 đường Bắc Sơn phường An Khê|0987654321|06:00|23:00|1|0|1
+CS-000001|US01|Mikazuki|33 Nam Sơn|0901234567|06:00|23:00|1|1|1

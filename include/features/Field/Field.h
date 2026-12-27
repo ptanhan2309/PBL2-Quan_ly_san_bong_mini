@@ -21,6 +21,7 @@ class Field {
 private:
     std::string field_id_;
     std::string owner_user_id_;
+    std::string facility_id_;
     std::string name_;
     FieldSize size_;
     long long base_hourly_rate_vnd_;
@@ -34,10 +35,11 @@ public:
           const std::string& name, FieldSize size, long long baseHourlyRateVnd,
           const std::string& rules, const std::string& openTime,
           const std::string& closeTime,
-          FieldStatus status = FieldStatus::ACTIVE);
+          FieldStatus status = FieldStatus::ACTIVE, const std::string& facilityId = "");
 
     const std::string& getFieldId() const;
     const std::string& getOwnerUserId() const;
+    const std::string& getFacilityId() const;
     const std::string& getName() const;
     FieldSize getSize() const;
     long long getBaseHourlyRateVnd() const;

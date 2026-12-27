@@ -3,9 +3,11 @@
 #include <algorithm>
 
 #include <imgui.h>
+#include "GUI/Widgets/FacilityPicker.h"
 
 #include "GUI/Theme/Theme.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 
 namespace GUI::Screens::Owner {
 
@@ -13,10 +15,10 @@ void KhachHangScreen::onEnter() {
     // Cấu hình bảng danh bạ khách hàng
     tableColsDanhBa_ = {
         {u8"STT", 60.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Họ và tên", 180.0f, ImGuiTableColumnFlags_None},
+        {u8"Họ và tên", 180.0f, ImGuiTableColumnFlags_WidthStretch},
         {u8"Số điện thoại", 130.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Số lần đặt", 110.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Số lần hủy", 110.0f, ImGuiTableColumnFlags_WidthFixed}
+        {u8"Số lần đặt", 110.0f, ImGuiTableColumnFlags_WidthFixed, 1.0f},
+        {u8"Số lần hủy", 110.0f, ImGuiTableColumnFlags_WidthFixed, 1.0f}
     };
 
     reloadViewModel();
@@ -29,7 +31,8 @@ void KhachHangScreen::reloadViewModel() {
     auto& facade = GUI::App::Facade::getInstance();
 
     // 1. Nạp danh bạ khách hàng
-    danhSachKhach_ = facade.getDanhSachKhachHangCuaChuSan();
+    facilities_ = facade.getCoSoCuaChuSan();
+    danhSachKhach_ = facade.getDanhSachKhachHangCuaChuSan(facilityFilter_);
     tableRowsDanhBa_.clear();
 
     for (size_t i = 0; i < danhSachKhach_.size(); ++i) {
@@ -60,9 +63,9 @@ void KhachHangScreen::reloadViewModel() {
         if (khach != danhSachKhach_.end()) {
             khachDangChon_ = *khach;
             lichSuDatCuaKhach_ =
-                facade.getLichSuDatCuaKhachCuaChuSan(sdtDangChon_);
+                facade.getLichSuDatCuaKhachCuaChuSan(sdtDangChon_, facilityFilter_);
             danhGiaCuaKhach_ =
-                facade.getDanhGiaCuaKhachCuaChuSan(sdtDangChon_);
+                facade.getDanhGiaCuaKhachCuaChuSan(sdtDangChon_, facilityFilter_);
         } else {
             sdtDangChon_.clear();
         }
@@ -71,13 +74,24 @@ void KhachHangScreen::reloadViewModel() {
     // 3. Nạp danh sách đánh giá nhận xét
     // LÝ DO CHỌN: LinkedList quản lý danh sách đánh giá nhận xét,
     // các đánh giá mới nhất được chèn vào đầu danh sách với độ phức tạp O(1).
-    danhSachSan_ = facade.getDanhSachSanBongCuaChuSan();
+    danhSachSan_ = facade.getDanhSachSanBongCuaChuSan(true);
     danhSachDanhGia_ = facade.getDanhSachDanhGia();
-    diemTBToanCoSo_ = facade.getDiemTrungBinhToanCoSo();
+    if (!facilityFilter_.empty()) {
+        danhSachSan_.erase(std::remove_if(danhSachSan_.begin(), danhSachSan_.end(),
+            [&](const auto& f){ return f.facilityId != facilityFilter_; }), danhSachSan_.end());
+        danhSachDanhGia_.erase(std::remove_if(danhSachDanhGia_.begin(), danhSachDanhGia_.end(), [&](const auto& r){
+            return std::none_of(danhSachSan_.begin(), danhSachSan_.end(), [&](const auto& f){ return f.maSan == r.maSan; });
+        }), danhSachDanhGia_.end());
+    }
+    locSanIndex_ = 0;
+    diemTBToanCoSo_ = 0.0f;
+    for (const auto& r : danhSachDanhGia_) diemTBToanCoSo_ += r.soSao;
+    if (!danhSachDanhGia_.empty()) diemTBToanCoSo_ /= static_cast<float>(danhSachDanhGia_.size());
     diemTBTungSan_ = facade.getDiemTrungBinhTungSan();
 }
 
 void KhachHangScreen::render() {
+    if (Widgets::FacilityPicker("##customer_facility", facilities_, facilityFilter_, true)) reloadViewModel();
     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS hiển thị TextPrimary tương phản cao trên nền Surface
     if (ImGui::BeginTabBar("##KhachHangTabBar", ImGuiTabBarFlags_None)) {
         if (ImGui::BeginTabItem(u8"Danh bạ khách hàng")) {
@@ -96,54 +110,24 @@ void KhachHangScreen::render() {
 }
 
 void KhachHangScreen::renderTabDanhBa() {
-    bool coKhachDangChon = !sdtDangChon_.empty();
-    float availW = ImGui::GetContentRegionAvail().x;
-    float panelW = 380.0f;
-    float tableW = coKhachDangChon ? (availW - panelW - 16.0f) : availW;
-
-    // Cột trái: Bảng danh bạ khách hàng
-    ImGui::BeginGroup();
-    ImGui::PushItemWidth(tableW);
-
-    Widgets::Card("card_cust_contact_list", u8"Danh bạ khách hàng cơ sở sân", [this]() {
-        ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::MutedText);
-        ImGui::TextWrapped(u8"Tìm kiếm theo SĐT hoặc Tên khách (không phân biệt hoa thường). Bấm vào dòng bất kỳ để mở panel xem thông tin chi tiết và lịch sử bên phải.");
-        ImGui::PopStyleColor();
-        ImGui::Spacing();
-
-        // Bảng danh bạ
-        Widgets::Table(
-            "tbl_cust_contacts",
-            tableColsDanhBa_,
-            tableRowsDanhBa_,
-            tableStateDanhBa_,
-            [this](const Widgets::TableRow& row, int col) {
-                (void)col;
-                ImGui::TextUnformatted(row.oDuLieu[col].c_str());
-            },
-            [this](const Widgets::TableRow& clickedRow) {
-                // Click dòng -> chọn khách hàng và nạp chi tiết
-                sdtDangChon_ = clickedRow.id;
-                reloadViewModel();
-            }
-        );
-    });
-
-    ImGui::PopItemWidth();
-    ImGui::EndGroup();
-
-    // Cột phải: Panel chi tiết khách hàng
-    if (coKhachDangChon) {
-        ImGui::SameLine(0.0f, 16.0f);
-        ImGui::BeginGroup();
-        ImGui::PushItemWidth(panelW);
-
-        renderPanelChiTietKhachHang();
-
-        ImGui::PopItemWidth();
-        ImGui::EndGroup();
+    const auto renderDanhBa = [this]() {
+        Widgets::Card("card_cust_contact_list", u8"Danh bạ khách hàng cơ sở sân", [this]() {
+            ImGui::TextWrapped(u8"Tìm theo SĐT hoặc tên khách. Bấm một dòng để xem hồ sơ và lịch sử đặt sân.");
+            Widgets::Table("tbl_cust_contacts", tableColsDanhBa_, tableRowsDanhBa_,
+                tableStateDanhBa_, nullptr, [this](const Widgets::TableRow& row) {
+                    sdtDangChon_ = row.id;
+                    reloadViewModel();
+                });
+            if (tableStateDanhBa_.idDangChon.empty()) sdtDangChon_.clear();
+        });
+    };
+    if (sdtDangChon_.empty()) {
+        renderDanhBa();
+    } else {
+        Widgets::HaiCot("customer_split", 540, 360, 400, renderDanhBa,
+            [this]() { if (!sdtDangChon_.empty()) renderPanelChiTietKhachHang(); });
     }
+    tableStateDanhBa_.idDangChon = sdtDangChon_;
 }
-
 
 }  // namespace GUI::Screens::Owner

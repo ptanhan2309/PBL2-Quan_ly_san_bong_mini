@@ -49,7 +49,7 @@ void SuggestionService::collectFromField(
         SlotSuggestion item;
         item.startTime = DateTime::formatMinutes(start);
         if (DateTime::isPastSlot(request.date, item.startTime)) continue;
-        if (!VenueRules::findPrice(prices, field.ownerId, field.size,
+        if (!VenueRules::findPrice(prices, field.facilityKey(), field.size,
                                    request.durationMinutes, item.startTime,
                                    item.priceVnd)) {
             continue;
@@ -105,9 +105,9 @@ bool SuggestionService::suggest(const SuggestionRequest& request,
     }
     const VenueFacilityRecord* facility = nullptr;
     for (auto* n = facilities.get_head(); n != nullptr; n = n->next) {
-        if (n->data.ownerId == request.ownerId) facility = &n->data;
+        if (n->data.facilityKey() == request.facilityId) facility = &n->data;
     }
-    if (facility == nullptr) {
+    if (facility == nullptr || !facility->active) {
         error = "Không tìm thấy thông tin cơ sở của sân.";
         return false;
     }
@@ -120,7 +120,7 @@ bool SuggestionService::suggest(const SuggestionRequest& request,
     Candidates candidates;
     for (auto* n = fields.get_head(); n != nullptr; n = n->next) {
         const VenueFieldRecord& field = n->data;
-        if (field.ownerId != request.ownerId || field.size != request.fieldSize ||
+        if (field.facilityKey() != request.facilityId || field.ownerId != facility->ownerId || field.size != request.fieldSize ||
             field.status != 0) {
             continue;
         }

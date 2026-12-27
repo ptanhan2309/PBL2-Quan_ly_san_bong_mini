@@ -1,6 +1,8 @@
 #include "GUI/Widgets/StarRating.h"
 
 #include <cmath>
+#include <algorithm>
+#include "GUI/Widgets/Layout.h"
 #include <string>
 #include <imgui.h>
 
@@ -61,8 +63,10 @@ bool StarRating(
 
     bool changed = false;
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    ImVec2 startPos = ImGui::GetCursorScreenPos();
-    float spacing = 6.0f;
+    ImGui::BeginGroup();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float spacing = std::min(6.0f, width / 30.0f);
+    kichThuocSao = std::max(1.0f, std::min(kichThuocSao, (width - 4 * spacing) / 5));
     float rOuter = kichThuocSao * 0.5f;
 
     ImU32 goldCol    = GUI::Theme::Colors::toU32(GUI::Theme::Colors::GoldAccent);
@@ -71,11 +75,11 @@ bool StarRating(
     ImU32 borderGold = GUI::Theme::Colors::toU32(ImVec4(0.85f, 0.60f, 0.00f, 1.0f));
 
     for (int i = 1; i <= 5; ++i) {
-        ImVec2 starCenter(startPos.x + (i - 1) * (kichThuocSao + spacing) + rOuter, startPos.y + rOuter);
-        ImVec2 starMin(starCenter.x - rOuter, starCenter.y - rOuter);
+        if (i > 1) ImGui::SameLine(0, spacing);
+        const ImVec2 pos = ImGui::GetCursorScreenPos();
+        ImVec2 starCenter(pos.x + rOuter, pos.y + rOuter);
 
         std::string btnId = "##star_" + std::to_string(i);
-        ImGui::SetCursorScreenPos(starMin);
 
         bool hovered = false;
         if (!chiXem) {
@@ -96,8 +100,9 @@ bool StarRating(
     }
 
     // Hiển thị text điểm đánh giá
-    ImGui::SetCursorScreenPos(ImVec2(startPos.x + 5 * (kichThuocSao + spacing) + 8.0f, startPos.y + 2.0f));
+    ImGui::EndGroup();
     std::string textGiaTri = std::to_string(giaTri) + "/5 sao";
+    CungHangNeuVua(ImGui::CalcTextSize(textGiaTri.c_str()).x, 8);
     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
     ImGui::TextUnformatted(textGiaTri.c_str());
     ImGui::PopStyleColor();

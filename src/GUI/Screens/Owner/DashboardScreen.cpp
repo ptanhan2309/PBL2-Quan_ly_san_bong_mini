@@ -7,11 +7,14 @@
 #include <iomanip>
 #include <sstream>
 #include <imgui.h>
+#include "GUI/Widgets/FacilityPicker.h"
 
 #include "GUI/Theme/Fonts.h"
 #include "GUI/Theme/Theme.h"
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Table.h"
+#include "GUI/Widgets/Layout.h"
 
 namespace GUI::Screens::Owner {
 
@@ -19,6 +22,7 @@ using GUI::App::ViewFormat::nhomNghin;
 
 void DashboardScreen::onEnter() {
     auto& facade = GUI::App::Facade::getInstance();
+    facilities_ = facade.getCoSoCuaChuSan();
     metrics_ = {};
     loiBaoCao_.clear();
     doanhThu7Ngay_.clear();
@@ -27,7 +31,7 @@ void DashboardScreen::onEnter() {
         metrics_,
         doanhThu7Ngay_,
         luotDatGanDay_,
-        loiBaoCao_
+        loiBaoCao_, facilityFilter_
     );
 }
 
@@ -35,6 +39,7 @@ void DashboardScreen::onExit() {
 }
 
 void DashboardScreen::render() {
+    if (Widgets::FacilityPicker("##dashboard_facility", facilities_, facilityFilter_, true)) onEnter();
     if (ImGui::Button(u8"Làm mới dữ liệu")) {
         GUI::App::Facade::getInstance().refreshCache();
         onEnter();
@@ -48,7 +53,7 @@ void DashboardScreen::render() {
         return; // Do not present unavailable metrics as zero.
     }
     renderStatCards();
-    Widgets::Card("owner_attention", u8"Cần xử lý", []() {
+    Widgets::Card("owner_attention", u8"Cần xử lý (tất cả cơ sở)", []() {
         const int pending = GUI::App::Facade::getInstance().getSoLuongYeuCauChoDuyet();
         if (pending > 0) {
             Widgets::BadgeBaoTri(u8"Chờ duyệt"); ImGui::SameLine();
@@ -311,50 +316,52 @@ void DashboardScreen::renderUpcomingBookings() {
 
                                 ImGuiTableFlags_SizingStretchProp;
 
-        const float minTableWidth = 1050.0f;
+        const float minTableWidth = 1010.0f + 16 * ImGui::GetStyle().CellPadding.x;
         const bool scrollX = ImGui::GetContentRegionAvail().x < minTableWidth;
         if (scrollX) {
-            flags |= ImGuiTableFlags_ScrollX;
+            flags |= ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY;
             ImGui::TextDisabled(u8"Cuộn ngang để xem các cột còn lại.");
         }
-        if (ImGui::BeginTable("##tbl_upcoming", 8, flags, ImVec2(0, 0),
+        if (ImGui::BeginTable("##tbl_upcoming", 8, flags, ImVec2(0, scrollX ? 320.0f : 0.0f),
                               scrollX ? minTableWidth : 0.0f)) {
             ImGui::TableSetupColumn(u8"Mã đơn", ImGuiTableColumnFlags_WidthFixed, 80.0f);
             ImGui::TableSetupColumn(u8"Mã sân", ImGuiTableColumnFlags_WidthFixed, 80.0f);
             ImGui::TableSetupColumn(u8"Ngày", ImGuiTableColumnFlags_WidthFixed, 100.0f);
-            ImGui::TableSetupColumn(u8"Khách hàng", ImGuiTableColumnFlags_WidthFixed, 180.0f);
+            ImGui::TableSetupColumn(u8"Khách hàng", scrollX ? ImGuiTableColumnFlags_WidthFixed : ImGuiTableColumnFlags_WidthStretch, 180.0f);
             ImGui::TableSetupColumn(u8"Số điện thoại", ImGuiTableColumnFlags_WidthFixed, 115.0f);
             ImGui::TableSetupColumn(u8"Khung giờ", ImGuiTableColumnFlags_WidthFixed, 130.0f);
             ImGui::TableSetupColumn(u8"Tiền sân (VNĐ)", ImGuiTableColumnFlags_WidthFixed, 115.0f);
-            ImGui::TableSetupColumn(u8"Trạng thái", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+            ImGui::TableSetupColumn(u8"Trạng thái", ImGuiTableColumnFlags_WidthFixed, 150.0f);
+            if (scrollX) ImGui::TableSetupScrollFreeze(1, 1);
             ImGui::TableHeadersRow();
 
             for (auto* node = luotDatGanDay_.get_head(); node != nullptr; node = node->next) {
                 const ReportBookingRecord& don = node->data;
-                ImGui::TableNextRow();
+                ImGui::TableNextRow(ImGuiTableRowFlags_None, 44.0f);
 
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(don.bookingId.c_str());
+                Widgets::TextCell(don.bookingId.c_str());
 
                 ImGui::TableSetColumnIndex(1);
-                ImGui::TextUnformatted(don.fieldId.c_str());
+                Widgets::TextCell(don.fieldId.c_str());
 
                 ImGui::TableSetColumnIndex(2);
-                ImGui::TextUnformatted(don.date.c_str());
+                Widgets::TextCell(don.date.c_str());
 
                 ImGui::TableSetColumnIndex(3);
-                ImGui::TextUnformatted(don.customerName.c_str());
+                Widgets::TextCell(don.customerName.c_str());
 
                 ImGui::TableSetColumnIndex(4);
-                ImGui::TextUnformatted(don.customerPhone.c_str());
+                Widgets::TextCell(don.customerPhone.c_str());
 
                 ImGui::TableSetColumnIndex(5);
-                ImGui::TextUnformatted(don.timeSlot.c_str());
+                Widgets::TextCell(don.timeSlot.c_str());
 
                 ImGui::TableSetColumnIndex(6);
-                ImGui::Text("%s đ", nhomNghin(don.amountVnd).c_str());
+                Widgets::TextCell((nhomNghin(don.amountVnd) + u8" đ").c_str(), 1.0f);
 
                 ImGui::TableSetColumnIndex(7);
+                Widgets::CanGiuaHang(24);
                 Widgets::BookingStatusBadge(don.status.c_str());
             }
 

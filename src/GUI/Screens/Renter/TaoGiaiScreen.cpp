@@ -15,6 +15,7 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/ComboRadio.h"
 #include "GUI/Widgets/DatePicker.h"
 #include "GUI/Widgets/FormValidator.h"
@@ -92,13 +93,13 @@ void TaoGiaiScreen::reloadViewModel() {
         ? std::string() : danhSachSan_[formSanIndex_].maSan;
     danhSachSan_ = facade.getDanhSachSanBong();
     danhSachSan_.erase(std::remove_if(danhSachSan_.begin(), danhSachSan_.end(),
-        [](const GUI::App::SanBongInfo& san) { return san.dangBaoTri; }), danhSachSan_.end());
+        [](const GUI::App::SanBongInfo& san) { return san.dangBaoTri || !san.coSoHoatDong; }), danhSachSan_.end());
 
     formSanIndex_ = -1;
     tenSanChon_.clear();
     for (const auto& san : danhSachSan_) {
         if (san.maSan == sanDaChon) formSanIndex_ = static_cast<int>(tenSanChon_.size());
-        tenSanChon_.push_back(san.maSan + " - " + san.tenSan +
+        tenSanChon_.push_back(san.tenCoSo + " - " + san.maSan + " - " + san.tenSan +
                               " (" + std::to_string(san.loaiSan) + u8" người)");
     }
 
@@ -117,6 +118,7 @@ void TaoGiaiScreen::reloadViewModel() {
             tenTrangThaiGiai(g.trangThai),
             g.ghiChuTuChoi.empty() ? "—" : g.ghiChuTuChoi
         };
+        row.khoaSapXep = {"", "", DateTime::toIsoDate(g.ngayBatDau) + " " + g.khungGio};
         tableRows_.push_back(row);
     }
 }
@@ -137,8 +139,9 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         ImGui::Separator();
         ImGui::Spacing();
 
-        const bool haiCot = ImGui::GetContentRegionAvail().x >= 780.0f;
-        if (haiCot) ImGui::Columns(2, "cols_renter_create_tour", false);
+        bool startDateValid = false, endDateValid = false;
+        const float width = ImGui::GetContentRegionAvail().x;
+        Widgets::HaiCot("renter_tour_form", 350, 350, width * 0.5f - 8, [&] {
 
         // 1. Tên giải đấu
         Widgets::InputTextValidated(
@@ -160,29 +163,29 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         Widgets::DatePicker(u8"Ngày kết thúc giải (*)", "##r_dp_end", formNgayKetThuc_);
         const std::string startIso = DateTime::toIsoDate(formNgayBatDau_);
         const std::string endIso = DateTime::toIsoDate(formNgayKetThuc_);
-        const bool startDateValid = !startIso.empty() &&
+        startDateValid = !startIso.empty() &&
                                     !DateTime::isPastDate(startIso);
-        const bool endDateValid = !endIso.empty() && !startIso.empty() &&
+        endDateValid = !endIso.empty() && !startIso.empty() &&
                                   DateTime::compareDate(endIso, startIso) >= 0;
         Widgets::TimePicker(u8"Giờ bắt đầu mỗi ngày (*)", "##r_t_start_time", formGioBatDau_);
         Widgets::TimePicker(u8"Giờ kết thúc mỗi ngày (*)", "##r_t_end_time", formGioKetThuc_);
         if (!startDateValid) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
-            ImGui::TextUnformatted(u8"Ngày bắt đầu không được ở trong quá khứ.");
+            ImGui::TextWrapped(u8"Ngày bắt đầu không được ở trong quá khứ.");
             ImGui::PopStyleColor();
         }
         if (!endDateValid) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
-            ImGui::TextUnformatted(u8"Ngày kết thúc phải cùng ngày hoặc sau ngày bắt đầu.");
+            ImGui::TextWrapped(u8"Ngày kết thúc phải cùng ngày hoặc sau ngày bắt đầu.");
             ImGui::PopStyleColor();
         }
         ImGui::Spacing();
 
-        if (haiCot) ImGui::NextColumn();
+        }, [&] {
 
         // 3. Số đội và Loại sân
         ImGui::TextUnformatted(u8"Số lượng đội bóng tham dự (*):");
-        ImGui::SetNextItemWidth(180.0f);
+        ImGui::SetNextItemWidth(Widgets::RongVua(180.0f));
         ImGui::InputInt("##r_t_teams", &formSoDoi_, 2, 4);
         if (formSoDoi_ < 4) formSoDoi_ = 4;
         if (formSoDoi_ > 32) formSoDoi_ = 32;
@@ -205,7 +208,7 @@ void TaoGiaiScreen::renderFormTaoGiai() {
         ImGui::PopStyleVar();
         ImGui::PopStyleColor(2);
 
-        ImGui::Columns(1);
+        });
 
         ImGui::Spacing();
         ImGui::Spacing();
@@ -269,6 +272,7 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
             tableState_,
             [](const Widgets::TableRow& row, int col) {
                 if (col == 4) {
+                    Widgets::CanGiuaHang(24);
                     // Cột trạng thái
                     const std::string& tt = row.oDuLieu[4];
                     if (tt == u8"Chờ duyệt") {
@@ -293,10 +297,10 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
                         ImGui::TextWrapped(u8"%s", row.oDuLieu[5].c_str());
                         ImGui::PopStyleColor();
                     }
-                } else if (col == 1) {
+                } else if (col == 1 || col == 2) {
                     ImGui::TextWrapped("%s", row.oDuLieu[col].c_str());
                 } else {
-                    ImGui::TextUnformatted(row.oDuLieu[col].c_str());
+                    Widgets::TextCell(row.oDuLieu[col].c_str());
                 }
             }
         );

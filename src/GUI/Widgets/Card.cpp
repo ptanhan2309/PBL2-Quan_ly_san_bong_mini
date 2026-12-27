@@ -1,75 +1,40 @@
-﻿#include "GUI/Widgets/Card.h"
-
-#include <imgui.h>
+#include "GUI/Widgets/Card.h"
 #include "GUI/Theme/Fonts.h"
 #include "GUI/Theme/Theme.h"
+#include <algorithm>
+#include <imgui.h>
 
 namespace Widgets {
 
 void Card(const char* id, const char* tieuDe, const std::function<void()>& noiDung) {
-    Card(id, tieuDe, 14.0f, 12.0f, noiDung);
+    Card(id, tieuDe, 16.0f, 12.0f, noiDung);
 }
 
-void Card(const char* id, const char* tieuDe, float paddingX, float paddingY, const std::function<void()>& noiDung) {
-    ImGui::PushID(id);
-
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    float availableWidth = ImGui::GetContentRegionAvail().x;
-    ImVec2 startCursor = ImGui::GetCursorScreenPos();
-
-    // LÝ DO CHỌN: Dùng ImDrawListSplitter riêng cục bộ cho mỗi Card thay vì drawList->ChannelsSplit(),
-    // cho phép các thẻ Card lồng nhau tùy ý mà không vi phạm ràng buộc phân kênh của ImGui.
-    ImDrawListSplitter splitter;
-    splitter.Split(drawList, 2);
-
-    // Kênh 1: Nội dung bên trong thẻ
-    splitter.SetCurrentChannel(drawList, 1);
-    ImGui::SetCursorScreenPos(ImVec2(startCursor.x, startCursor.y + paddingY));
-    ImGui::Indent(paddingX);
-    ImGui::BeginGroup();
-
-    // Tiêu đề thẻ (nếu có)
-    if (tieuDe != nullptr && tieuDe[0] != '\0') {
-        ImFont* titleFont = GUI::Theme::getFonts().title;
-        if (titleFont != nullptr) ImGui::PushFont(titleFont);
-
-        ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextPrimary);
-        ImGui::TextWrapped("%s", tieuDe);
-        ImGui::PopStyleColor();
-
-        if (titleFont != nullptr) ImGui::PopFont();
-
-        ImGui::Spacing();
+void Card(const char* id, const char* tieuDe, float paddingX, float paddingY,
+          const std::function<void()>& noiDung) {
+    // LÝ DO CHỌN: Child giới hạn vùng nội dung thật ở cả hai biên, tự đo chiều cao
+    // theo nội dung. Không vẽ nền thủ công bên ngoài item hoặc dùng splitter lồng nhau.
+    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    paddingX = std::clamp(paddingX, 0.0f, std::max(0.0f, (width - 24.0f) / 2));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(paddingX, paddingY));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, GUI::Theme::Colors::Surface);
+    ImGui::PushStyleColor(ImGuiCol_Border, GUI::Theme::Colors::Border);
+    if (ImGui::BeginChild(id, ImVec2(width, 0), ImGuiChildFlags_Borders |
+            ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize)) {
+        if (tieuDe && *tieuDe) {
+            ImFont* title = GUI::Theme::getFonts().title;
+            if (title) ImGui::PushFont(title);
+            ImGui::TextWrapped("%s", tieuDe);
+            if (title) ImGui::PopFont();
+            ImGui::Spacing();
+        }
+        noiDung();
     }
-
-    // Thực thi lambda vẽ nội dung
-    noiDung();
-
-    ImGui::EndGroup();
-
-    ImVec2 contentMax = ImGui::GetItemRectMax();
-    ImGui::Unindent(paddingX);
-    float finalHeight = (contentMax.y - startCursor.y) + paddingY;
-    ImVec2 cardMin = startCursor;
-    ImVec2 cardMax = ImVec2(startCursor.x + availableWidth, startCursor.y + finalHeight);
-
-    // Kênh 0: Nền thẻ và đổ bóng mềm
-    splitter.SetCurrentChannel(drawList, 0);
-
-    // Nền trắng thẻ bo góc 8px
-    ImU32 cardBgColor = GUI::Theme::Colors::toU32(GUI::Theme::Colors::Surface);
-    drawList->AddRectFilled(cardMin, cardMax, cardBgColor, 8.0f);
-
-    // Viền nhẹ tinh tế #E2E8E5
-    ImU32 borderColor = GUI::Theme::Colors::toU32(GUI::Theme::Colors::Border);
-    drawList->AddRect(cardMin, cardMax, borderColor, 8.0f, 0, 1.0f);
-
-    splitter.Merge(drawList);
-
-    // Đẩy con trỏ layout xuống dưới thẻ vừa vẽ kèm khoảng cách 14px
-    ImGui::SetCursorScreenPos(ImVec2(startCursor.x, cardMax.y + 10.0f));
-
-    ImGui::PopID();
+    ImGui::EndChild();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
 }
 
 }  // namespace Widgets

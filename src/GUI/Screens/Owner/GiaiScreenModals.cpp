@@ -48,11 +48,9 @@ void GiaiScreen::renderModalXacNhanDuyet() {
 }
 
 void GiaiScreen::renderModalTuChoi() {
-    Widgets::KiemTraVaMoModal(u8"Nhập lý do từ chối yêu cầu");
-
-    if (ImGui::BeginPopupModal(u8"Nhập lý do từ chối yêu cầu", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::BeginModal(u8"Nhập lý do từ chối yêu cầu", 480)) {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-        ImGui::Text(u8"Vui lòng nhập lý do từ chối giải đấu mã %s:", maGiaiCanTuChoi_.c_str());
+        ImGui::TextWrapped(u8"Vui lòng nhập lý do từ chối giải đấu mã %s:", maGiaiCanTuChoi_.c_str());
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
@@ -70,10 +68,10 @@ void GiaiScreen::renderModalTuChoi() {
             auto kq = GUI::App::Facade::getInstance().tuChoiGiaiDau(maGiaiCanTuChoi_, lyDoTuChoi_);
             if (kq.ok) {
                 reloadViewModel();
+                ImGui::CloseCurrentPopup();
             } else {
                 Widgets::ToastLoi(kq.loi);
             }
-            ImGui::CloseCurrentPopup();
         }
 
         ImGui::SameLine(0.0f, 12.0f);
@@ -82,7 +80,7 @@ void GiaiScreen::renderModalTuChoi() {
             ImGui::CloseCurrentPopup();
         }
 
-        ImGui::EndPopup();
+        Widgets::EndModal();
     }
 }
 
@@ -92,7 +90,7 @@ void GiaiScreen::renderModalSuaGiai() {
         moPopupSua_ = false;
     }
 
-    if (ImGui::BeginPopupModal(u8"Chỉnh sửa thông tin giải đấu", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::BeginModal(u8"Chỉnh sửa thông tin giải đấu", 560)) {
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
         ImGui::Text(u8"Cập nhật thông tin cho giải đấu: %s", giaiDangSua_.maGiai.c_str());
         ImGui::PopStyleColor();
@@ -151,7 +149,7 @@ void GiaiScreen::renderModalSuaGiai() {
             ImGui::CloseCurrentPopup();
         }
 
-        ImGui::EndPopup();
+        Widgets::EndModal();
     }
 }
 

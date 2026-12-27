@@ -10,11 +10,13 @@
 #include "GUI/Widgets/Badge.h"
 #include "GUI/Widgets/Button.h"
 #include "GUI/Widgets/Card.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/ComboRadio.h"
 #include "GUI/Widgets/InputFields.h"
 #include "GUI/Widgets/Modal.h"
 #include "GUI/Widgets/TimePicker.h"
 #include "GUI/Widgets/Toast.h"
+#include "GUI/Widgets/FacilityPicker.h"
 
 namespace GUI::Screens::Owner {
 
@@ -28,11 +30,11 @@ void FieldManagementScreen::onEnter() {
     // Thiết lập cấu hình cột cho Bảng danh sách sân
     tableColsSan_ = {
         {u8"Mã sân", 90.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Tên sân bóng", 200.0f, ImGuiTableColumnFlags_None},
+        {u8"Tên sân bóng", 200.0f, ImGuiTableColumnFlags_WidthStretch},
         {u8"Loại sân", 100.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Giá thuê (VNĐ/h)", 130.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Trạng thái", 120.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Hành động", 310.0f, ImGuiTableColumnFlags_WidthFixed}
+        {u8"Hành động", 270.0f, ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort}
     };
 
     reloadViewModel();
@@ -45,22 +47,15 @@ void FieldManagementScreen::reloadViewModel() {
     auto& facade = GUI::App::Facade::getInstance();
     giaChoLuu_.clear();
     loiGiaThue_.clear();
-    User* owner = GUI::App::Session::getInstance().getUser();
-    LinkedList<VenueFacilityRecord> facilities;
-    std::string facilityError;
-    if (owner != nullptr &&
-        facade.getDanhSachCoSo(facilities, facilityError)) {
-        for (auto* node = facilities.get_head(); node != nullptr;
-             node = node->next) {
-            if (node->data.ownerId == owner->get_user_id()) {
-                gioMoCua_ = node->data.openTime;
-                gioDongCua_ = node->data.closeTime;
-                buocThoiLuongIdx_ =
-                    node->data.allows60Minutes &&
-                    !node->data.allows90Minutes ? 0 : 1;
-                break;
-            }
-        }
+    facilities_ = facade.getCoSoCuaChuSan();
+    coSoChon_ = facade.getCoSoDangChon();
+    coSoActive_ = false;
+    for (const auto& f : facilities_) if (f.facilityKey() == coSoChon_) {
+        gioMoCua_ = f.openTime; gioDongCua_ = f.closeTime; coSoActive_ = f.active;
+        cho60_ = f.allows60Minutes; cho90_ = f.allows90Minutes;
+        if ((viewDuration_ == 60 && !cho60_) || (viewDuration_ == 90 && !cho90_))
+            viewDuration_ = cho90_ ? 90 : 60;
+        break;
     }
 
     // 1. Nạp danh sách sân
@@ -84,17 +79,43 @@ void FieldManagementScreen::reloadViewModel() {
     }
 
     // 2. Nạp danh sách khung giờ
-    danhSachKhungGio_ = facade.getDanhSachKhungGio();
+    danhSachKhungGio_ = facade.getDanhSachKhungGio(viewDuration_);
     dsKhungGioSlot_.clear();
     for (const auto& kg : danhSachKhungGio_) {
         dsKhungGioSlot_.push_back(kg.batDau + " - " + kg.ketThuc);
     }
 
     // 3. Nạp tình trạng Slot theo ngày
-    maTranSlot_ = facade.getTinhTrangSlotTheoNgay(ngayXemSlot_);
+    maTranSlot_ = facade.getTinhTrangSlotTheoNgay(ngayXemSlot_, viewDuration_);
 }
 
 void FieldManagementScreen::render() {
+    auto& facade = GUI::App::Facade::getInstance();
+    if (Widgets::FacilityPicker("##owner_facility", facilities_, coSoChon_)) {
+        if (facade.chonCoSo(coSoChon_)) {
+            maSanDangSua_.clear(); maSanCanXoa_.clear(); maSanUploadAnh_.clear(); bookingToComplete_.clear();
+            reloadViewModel();
+        }
+    }
+    if (Widgets::NutChinh(u8"+ Khởi tạo cụm sân mới", ImVec2(220, 34)) && onChuyenSangWizardCallback_)
+        { onChuyenSangWizardCallback_(); return; }
+    if (coSoChon_.empty()) { ImGui::TextUnformatted(u8"Chưa có cơ sở để quản lý."); return; }
+    if (ImGui::GetContentRegionAvail().x >= 420.0f) ImGui::SameLine();
+    if (Widgets::NutPhu(coSoActive_ ? u8"Ngừng hoạt động" : u8"Mở lại cơ sở", ImVec2(180, 34)))
+        Widgets::MoModalXacNhan(u8"Xác nhận trạng thái cơ sở");
+    Widgets::ModalXacNhan(u8"Xác nhận trạng thái cơ sở",
+        coSoActive_ ? u8"Ngừng nhận lượt đặt mới, giữ nguyên toàn bộ lịch sử?" : u8"Cho phép cơ sở nhận lượt đặt mới?",
+        [this]() { auto result = GUI::App::Facade::getInstance().doiTrangThaiCoSo(!coSoActive_);
+                   if (result.ok) reloadViewModel(); else Widgets::ToastLoi(result.loi); },
+        u8"Xác nhận", u8"Hủy", false);
+    if (!coSoActive_) ImGui::TextWrapped(u8"Cơ sở đang ngừng hoạt động; không nhận đặt sân mới.");
+    if (cho60_ && cho90_) {
+        const bool a = ImGui::RadioButton(u8"Xem ca 60 phút", viewDuration_ == 60);
+        ImGui::SameLine();
+        const bool b = ImGui::RadioButton(u8"Xem ca 90 phút", viewDuration_ == 90);
+        if (a || b) { viewDuration_ = a ? 60 : 90; reloadViewModel(); }
+    }
+    ImGui::Spacing();
     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS không cần ép màu chữ WhiteCard,
     // sử dụng TextPrimary trên nền Surface trắng và chỉ báo TabSelectedOverline xanh lá thương hiệu.
     if (ImGui::BeginTabBar("##FieldManagementTabBar", ImGuiTabBarFlags_None)) {
@@ -130,24 +151,28 @@ void FieldManagementScreen::render() {
 
 void FieldManagementScreen::renderTabDanhSachSan() {
     Widgets::Card("card_tab_field_list", u8"Danh sách sân bóng trong cơ sở", [this]() {
+        ImGui::BeginDisabled(!coSoActive_);
         if (Widgets::NutChinh(u8"+ Thêm nhanh sân mới", ImVec2(220.0f, 36.0f))) {
             loaiSanThemNhanh_ = 5;
             soLuongSanThemNhanh_ = 1;
             loiThemNhanh_.clear();
             Widgets::MoModalXacNhan(u8"Thêm nhanh sân bóng");
         }
+        ImGui::EndDisabled();
 
         ImGui::Spacing();
         ImGui::Spacing();
 
         // Render Table danh sách sân bóng
+        std::string toggleId;
         Widgets::Table(
             "tbl_field_list",
             tableColsSan_,
             tableRowsSan_,
             tableStateSan_,
-            [this](const Widgets::TableRow& row, int col) {
+            [this, &toggleId](const Widgets::TableRow& row, int col) {
                 if (col == 4) {
+                    Widgets::CanGiuaHang(24.0f);
                     // Trạng thái: hiển thị Badge
                     bool isBaoTri = (row.oDuLieu[4] == u8"Bảo trì");
                     if (isBaoTri) {
@@ -156,6 +181,7 @@ void FieldManagementScreen::renderTabDanhSachSan() {
                         Widgets::BadgeTrong(u8"Sẵn sàng");
                     }
                 } else if (col == 5) {
+                    Widgets::CanGiuaHang(26.0f);
                     // Hành động: Sửa, Khóa/Mở, Xóa
                     std::string maSan = row.id;
 
@@ -177,16 +203,18 @@ void FieldManagementScreen::renderTabDanhSachSan() {
                     bool isBaoTri = (row.oDuLieu[4] == u8"Bảo trì");
                     const char* btnBtLabel = isBaoTri ? u8"Mở##" : u8"Khóa##";
                     if (Widgets::NutPhu((std::string(btnBtLabel) + maSan).c_str(), ImVec2(56.0f, 26.0f))) {
-                        auto kq = GUI::App::Facade::getInstance().toggleBaoTriSan(maSan);
-                        if (kq.ok) {
-                            reloadViewModel();
-                        } else if (!kq.loi.empty()) {
-                            Widgets::ToastLoi(kq.loi);
-                        }
+                        toggleId = maSan;
                     }
 
                     ImGui::SameLine(0.0f, 6.0f);
 
+                    if (Widgets::NutPhu(u8"Ảnh", ImVec2(52.0f, 26.0f))) {
+                        maSanUploadAnh_ = maSan;
+                        tenSanUploadAnh_ = row.oDuLieu[1];
+                        duongDanAnhMoi_ = GUI::App::Facade::getInstance().getAnhSan(maSan);
+                        Widgets::MoModalXacNhan(u8"Cập nhật ảnh sân bóng");
+                    }
+                    ImGui::SameLine(0.0f, 6.0f);
                     // Nút Xóa (yêu cầu ModalXacNhan)
                     std::string btnXoaId = u8"Xóa##" + maSan;
                     if (Widgets::NutNguyHiem(btnXoaId.c_str(), ImVec2(52.0f, 26.0f))) {
@@ -194,10 +222,15 @@ void FieldManagementScreen::renderTabDanhSachSan() {
                         Widgets::MoModalXacNhan(u8"Xác nhận xóa sân bóng");
                     }
                 } else {
-                    ImGui::TextUnformatted(row.oDuLieu[col].c_str());
+                    Widgets::TextCell(row.oDuLieu[col].c_str(), col == 3 ? 1.0f : 0.0f);
                 }
             }
         );
+        if (!toggleId.empty()) {
+            const auto kq = GUI::App::Facade::getInstance().toggleBaoTriSan(toggleId);
+            if (kq.ok) reloadViewModel();
+            else if (!kq.loi.empty()) Widgets::ToastLoi(kq.loi);
+        }
     });
 }
 

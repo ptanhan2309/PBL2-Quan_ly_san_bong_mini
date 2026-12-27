@@ -8,36 +8,9 @@
 #include <vector>
 #include <imgui.h>
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
-
 namespace {
 
 namespace fs = std::filesystem;
-
-fs::path executableDirectory() {
-    std::error_code ec;
-#ifdef _WIN32
-    wchar_t buffer[MAX_PATH] = {0};
-    const DWORD length = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
-    if (length > 0 && length < MAX_PATH) {
-        return fs::path(buffer).parent_path();
-    }
-#else
-    const fs::path exePath = fs::read_symlink("/proc/self/exe", ec);
-    if (!ec && !exePath.empty()) {
-        return exePath.parent_path();
-    }
-#endif
-    return fs::current_path(ec);
-}
 
 bool isFontFile(const fs::path& path) {
     std::error_code ec;
@@ -78,21 +51,16 @@ void collectFontsFrom(fs::path start, std::vector<fs::path>& out) {
         "Roboto-Regular.ttf", "Arial.ttf", "NotoSans-Regular.ttf", "BeVietnamPro-Regular.ttf"
     };
 
+    // Runtime đã cố định CWD tại gốc dự án; không tìm assets của dự án khác ở thư mục cha.
     std::error_code ec;
-    for (int depth = 0; depth < 6 && !start.empty(); ++depth) {
-        const fs::path fontDirectory = start / "assets" / "fonts";
-        if (fs::is_directory(fontDirectory, ec)) {
-            for (const char* name : preferred) {
-                const fs::path candidate = fontDirectory / name;
-                if (isFontFile(candidate)) out.push_back(candidate);
-            }
-            for (const fs::directory_entry& entry : fs::directory_iterator(fontDirectory, ec)) {
-                if (isFontFile(entry.path())) out.push_back(entry.path());
-            }
-        }
-        const fs::path parent = start.parent_path();
-        if (parent == start) break;
-        start = parent;
+    const fs::path fontDirectory = start / "assets" / "fonts";
+    if (!fs::is_directory(fontDirectory, ec)) return;
+    for (const char* preferredName : preferred) {
+        const fs::path candidate = fontDirectory / preferredName;
+        if (isFontFile(candidate)) out.push_back(candidate);
+    }
+    for (fs::directory_iterator it(fontDirectory, ec), end; !ec && it != end; it.increment(ec)) {
+        if (isFontFile(it->path())) out.push_back(it->path());
     }
 }
 
@@ -173,7 +141,6 @@ Fonts loadFonts() {
     std::error_code ec;
     collectSystemFonts(candidates);
     collectFontsFrom(fs::current_path(ec), candidates);
-    collectFontsFrom(executableDirectory(), candidates);
 
     static std::vector<unsigned char> fontData, boldData, mediumData;
     boldData.clear(); mediumData.clear();
@@ -195,6 +162,7 @@ Fonts loadFonts() {
     if (usedPath.empty()) {
         std::cerr << "[Font] Không có font hợp lệ. Dùng font mặc định.\n";
         ImFont* fallback = io.Fonts->AddFontDefault();
+        io.FontDefault = fallback;
         s_CurrentFonts = {fallback, fallback, fallback, fallback, fallback, fallback, fallback};
         return s_CurrentFonts;
     }
@@ -241,9 +209,11 @@ Fonts loadFonts() {
 
     fonts.label = io.Fonts->AddFontFromMemoryTTF(mediumData.data(), static_cast<int>(mediumData.size()), 17.0F, &config, glyphRanges.Data);
     fonts.brand = io.Fonts->AddFontFromMemoryTTF(boldData.data(), static_cast<int>(boldData.size()), 36.0F, &config, glyphRanges.Data);
-    if (fonts.regular == nullptr || fonts.heading == nullptr || fonts.title == nullptr || fonts.small == nullptr || fonts.metric == nullptr) {
+    if (fonts.regular == nullptr || fonts.heading == nullptr || fonts.title == nullptr || fonts.small == nullptr || fonts.metric == nullptr || fonts.label == nullptr || fonts.brand == nullptr) {
+        io.FontDefault = nullptr;
         io.Fonts->Clear();
         ImFont* fallback = io.Fonts->AddFontDefault();
+        io.FontDefault = fallback;
         s_CurrentFonts = {fallback, fallback, fallback, fallback, fallback, fallback, fallback};
         return s_CurrentFonts;
     }
@@ -251,7 +221,13 @@ Fonts loadFonts() {
     io.FontDefault = fonts.regular;
 
     if (!io.Fonts->Build()) {
-        std::cerr << "[Font] Không thể dựng atlas font.\n";
+        std::cerr << "[Font] Không thể dựng atlas font; dùng font mặc định.\n";
+        io.FontDefault = nullptr;
+        io.Fonts->Clear();
+        ImFont* fallback = io.Fonts->AddFontDefault();
+        io.FontDefault = fallback;
+        s_CurrentFonts = {fallback, fallback, fallback, fallback, fallback, fallback, fallback};
+        return s_CurrentFonts;
     }
 
     s_CurrentFonts = fonts;

@@ -16,19 +16,20 @@ int statusToRecord(FieldStatus status) {
     return 0;
 }
 
-Field fieldFromRecord(const VenueFieldRecord& record) {
+Field fieldFromRecord(const VenueFieldRecord& record, const VenueFacilityRecord& facility) {
     const FieldSize size = record.size == 11
         ? FieldSize::ELEVEN
         : (record.size == 7 ? FieldSize::SEVEN : FieldSize::FIVE);
     return Field(record.fieldId, record.ownerId, record.name, size, 0,
-                 record.rules, "06:00", "23:00",
-                 statusFromRecord(record.status));
+                 record.rules, facility.openTime, facility.closeTime,
+                 statusFromRecord(record.status), record.facilityKey());
 }
 
 VenueFieldRecord recordFromField(const Field& field) {
     VenueFieldRecord record;
     record.fieldId = field.getFieldId();
     record.ownerId = field.getOwnerUserId();
+    record.facilityId = field.getFacilityId();
     record.name = field.getName();
     record.size = static_cast<int>(field.getSize());
     record.status = statusToRecord(field.getStatus());
@@ -52,7 +53,13 @@ bool FieldRepository::findById(const std::string& fieldId, Field& out,
     if (!loadAll(fields, error)) return false;
     for (auto* node = fields.get_head(); node != nullptr; node = node->next) {
         if (node->data.fieldId != fieldId) continue;
-        out = fieldFromRecord(node->data);
+        LinkedList<VenueFacilityRecord> facilities;
+        if (!venue_repository_.loadFacilities(facilities, error)) return false;
+        const auto* f = facilities.findIf([&](const VenueFacilityRecord& r) {
+            return r.facilityKey() == node->data.facilityKey() && r.ownerId == node->data.ownerId;
+        });
+        if (!f) { error = "Không tìm thấy cơ sở của sân."; return false; }
+        out = fieldFromRecord(node->data, *f);
         return true;
     }
     error = "Không tìm thấy sân.";
@@ -80,11 +87,13 @@ bool FieldRepository::update(const Field& field, std::string& error) {
             return record.fieldId == field.getFieldId();
         });
     if (existing != nullptr) {
-        if (existing->ownerId != field.getOwnerUserId()) {
+        if (existing->ownerId != field.getOwnerUserId() || existing->facilityKey() != field.getFacilityId()) {
             error = "Không thể thay đổi chủ sở hữu của sân.";
             return false;
         }
+        const auto facilityId = existing->facilityKey();
         *existing = recordFromField(field);
+        existing->facilityId = facilityId;
         return venue_repository_.saveFields(fields, error);
     }
     error = "Không tìm thấy sân cần cập nhật.";

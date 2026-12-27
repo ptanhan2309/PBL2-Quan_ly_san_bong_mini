@@ -19,12 +19,7 @@
 namespace GUI::Screens::Owner {
 
 void FieldManagementScreen::renderModalThemNhanh() {
-    Widgets::KiemTraVaMoModal(u8"Thêm nhanh sân bóng");
-    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(440.0f, 0.0f), ImGuiCond_Appearing);
-
-    if (ImGui::BeginPopupModal(u8"Thêm nhanh sân bóng", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::BeginModal(u8"Thêm nhanh sân bóng", 440.0f)) {
         const std::vector<std::string> loaiSanLabels = {
             u8"Sân 5 người",
             u8"Sân 7 người",
@@ -65,7 +60,7 @@ void FieldManagementScreen::renderModalThemNhanh() {
             loiThemNhanh_.clear();
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::EndModal();
     }
 }
 
@@ -88,16 +83,9 @@ void FieldManagementScreen::renderModalXoaSan() {
 }
 
 void FieldManagementScreen::renderModalSuaSan() {
-    Widgets::KiemTraVaMoModal(u8"Chỉnh sửa thông tin sân bóng");
-
-    // Modal tùy biến chỉnh sửa thông tin sân bóng
-    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(440.0f, 0.0f), ImGuiCond_Appearing);
-
-    if (ImGui::BeginPopupModal(u8"Chỉnh sửa thông tin sân bóng", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::BeginModal(u8"Chỉnh sửa thông tin sân bóng", 440.0f)) {
         ImGui::Spacing();
-        ImGui::Text(u8"Mã sân định danh: %s", maSanDangSua_.c_str());
+        ImGui::TextWrapped(u8"Mã sân định danh: %s", maSanDangSua_.c_str());
         ImGui::Spacing();
 
         Widgets::InputText(u8"Tên sân bóng:", "edit_field_name", tenSanDangSua_);
@@ -127,56 +115,30 @@ void FieldManagementScreen::renderModalSuaSan() {
             ImGui::CloseCurrentPopup();
         }
 
-        ImGui::EndPopup();
+        Widgets::EndModal();
     }
 }
 
 void FieldManagementScreen::renderModalUploadAnhSan() {
-    Widgets::KiemTraVaMoModal(u8"Cập nhật ảnh sân bóng");
-
-    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(520.0f, 0.0f), ImGuiCond_Appearing);
-
-    if (ImGui::BeginPopupModal(u8"Cập nhật ảnh sân bóng", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::BeginModal(u8"Cập nhật ảnh sân bóng", 560.0f)) {
         ImGui::Spacing();
         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Primary);
-        ImGui::Text(u8"Sân bóng: %s - %s", maSanUploadAnh_.c_str(), tenSanUploadAnh_.c_str());
+        ImGui::TextWrapped(u8"Sân bóng: %s - %s", maSanUploadAnh_.c_str(), tenSanUploadAnh_.c_str());
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
-        ImGui::TextWrapped(u8"Tải lên hoặc chọn ảnh sân bóng để khách hàng thấy được mặt cỏ, không gian và cơ sở vật chất khi đặt sân trực tuyến.");
+        ImGui::TextWrapped(u8"Lưu đường dẫn ảnh của sân. Phiên bản này chưa hiển thị ảnh trực tiếp.");
         ImGui::Spacing();
-
         Widgets::InputText(u8"Đường dẫn file ảnh (hoặc URL):", "input_field_img_path", duongDanAnhMoi_);
-        ImGui::Spacing();
-
-        ImGui::TextUnformatted(u8"Hoặc chọn nhanh từ thư viện ảnh sân bóng tiêu chuẩn:");
-        ImGui::Spacing();
-
-        auto nutPreset = [this](const char* label, const char* path) {
-            if (ImGui::Button(label, ImVec2(240.0f, 30.0f))) {
-                duongDanAnhMoi_ = path;
-            }
-        };
-
-        nutPreset(u8"Sân cỏ chuẩn FIFA Pro", "assets/images/san_co_fifa_vip.jpg");
-        ImGui::SameLine(0.0f, 10.0f);
-        nutPreset(u8"Sân đêm dàn đèn LED", "assets/images/san_den_led_night.jpg");
-
-        nutPreset(u8"Sân ngoài trời thoáng mát", "assets/images/san_ngoai_troi_view.jpg");
-        ImGui::SameLine(0.0f, 10.0f);
-        nutPreset(u8"Sân mái che cao cấp", "assets/images/san_mai_che_premium.jpg");
-
         ImGui::Spacing();
 
         if (!duongDanAnhMoi_.empty()) {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Success);
-            ImGui::Text(u8"Ảnh đã chọn: %s", duongDanAnhMoi_.c_str());
+            ImGui::TextWrapped(u8"Đường dẫn đã chọn: %s", duongDanAnhMoi_.c_str());
             ImGui::PopStyleColor();
         } else {
             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
-            ImGui::TextUnformatted(u8"Chưa chọn ảnh (sân sẽ dùng ảnh sa bàn mặc định).");
+            ImGui::TextWrapped(u8"Chưa có đường dẫn ảnh.");
             ImGui::PopStyleColor();
         }
 
@@ -198,10 +160,12 @@ void FieldManagementScreen::renderModalUploadAnhSan() {
         ImGui::SameLine(0.0f, 10.0f);
         if (Widgets::NutPhu(u8"Xóa ảnh", ImVec2(90.0f, 34.0f))) {
             duongDanAnhMoi_.clear();
-            GUI::App::Facade::getInstance().uploadAnhSan(maSanUploadAnh_, "");
-            reloadViewModel();
-            Widgets::ToastThanhCong(u8"Đã xóa ảnh sân bóng!");
-            ImGui::CloseCurrentPopup();
+            const auto kq = GUI::App::Facade::getInstance().uploadAnhSan(maSanUploadAnh_, "");
+            if (kq.ok) {
+                reloadViewModel();
+                Widgets::ToastThanhCong(u8"Đã xóa đường dẫn ảnh.");
+                ImGui::CloseCurrentPopup();
+            } else Widgets::ToastLoi(kq.loi);
         }
 
         ImGui::SameLine(0.0f, 10.0f);
@@ -209,7 +173,7 @@ void FieldManagementScreen::renderModalUploadAnhSan() {
             ImGui::CloseCurrentPopup();
         }
 
-        ImGui::EndPopup();
+        Widgets::EndModal();
     }
 }
 

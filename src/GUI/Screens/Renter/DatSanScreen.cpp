@@ -29,7 +29,7 @@ DatSanScreen::DatSanScreen(std::function<void()> onXemLichCuaToi)
 void DatSanScreen::onEnter() {
     buocHienTai_ = 1;
     ngayChon_ = ngayHienThi(DateTime::today());
-    ownerIdChon_.clear();
+    facilityIdChon_.clear();
     maSanChon_.clear();
     khungGioChon_.clear();
     cacCaDangChon_.clear();
@@ -47,12 +47,13 @@ void DatSanScreen::reloadViewModel() {
     loaiSanCoSan_.clear();
     loiTaiTaiDuLieu_.clear();
     if (!facade.getDanhSachCoSo(danhSachCoSo_, loiTaiTaiDuLieu_)) return;
+    danhSachCoSo_.removeIf([](const VenueFacilityRecord& f){ return !f.active; });
 
     for (auto* facility = danhSachCoSo_.get_head();
          facility != nullptr; facility = facility->next) {
         LinkedList<VenueFieldRecord> fields;
-        if (!facade.getDanhSachSanTheoChuSan(
-                facility->data.ownerId, 0, false, fields,
+        if (!facade.getDanhSachSanTheoCoSo(
+                facility->data.facilityKey(), 0, false, fields,
                 loiTaiTaiDuLieu_)) {
             return;
         }
@@ -61,19 +62,19 @@ void DatSanScreen::reloadViewModel() {
              field = field->next) {
             ++fieldCount;
         }
-        soSanTheoCoSo_[facility->data.ownerId] = fieldCount;
+        soSanTheoCoSo_[facility->data.facilityKey()] = fieldCount;
         long long lowestPrice = 0;
         if (!facade.getGiaThapNhatCoSo(
-                facility->data.ownerId, lowestPrice, loiTaiTaiDuLieu_)) {
+                facility->data.facilityKey(), lowestPrice, loiTaiTaiDuLieu_)) {
             return;
         }
-        giaThapNhatTheoCoSo_[facility->data.ownerId] = lowestPrice;
+        giaThapNhatTheoCoSo_[facility->data.facilityKey()] = lowestPrice;
     }
 
-    if (!ownerIdChon_.empty()) {
+    if (!facilityIdChon_.empty()) {
         for (auto* facility = danhSachCoSo_.get_head();
              facility != nullptr; facility = facility->next) {
-            if (facility->data.ownerId != ownerIdChon_) continue;
+            if (facility->data.facilityKey() != facilityIdChon_) continue;
             choPhep60Phut_ = facility->data.allows60Minutes;
             choPhep90Phut_ = facility->data.allows90Minutes;
             break;
@@ -82,8 +83,8 @@ void DatSanScreen::reloadViewModel() {
             (thoiLuongChon_ == 90 && !choPhep90Phut_)) {
             thoiLuongChon_ = choPhep60Phut_ ? 60 : 90;
         }
-        if (!facade.getDanhSachSanTheoChuSan(
-                ownerIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
+        if (!facade.getDanhSachSanTheoCoSo(
+                facilityIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
             return;
         }
         loaiSanCoSan_.clear();
@@ -175,7 +176,7 @@ void DatSanScreen::capNhatTongTien() {
 }
 
 void DatSanScreen::chonCoSo(const VenueFacilityRecord& facility) {
-    ownerIdChon_ = facility.ownerId;
+    facilityIdChon_ = facility.facilityKey();
     tenCoSoChon_ = facility.name;
     diaChiCoSoChon_ = facility.address;
     choPhep60Phut_ = facility.allows60Minutes;
@@ -187,8 +188,8 @@ void DatSanScreen::chonCoSo(const VenueFacilityRecord& facility) {
     cacCaDangChon_.clear();
     giaGoc_ = 0;
     loaiSanCoSan_.clear();
-    if (GUI::App::Facade::getInstance().getDanhSachSanTheoChuSan(
-            ownerIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
+    if (GUI::App::Facade::getInstance().getDanhSachSanTheoCoSo(
+            facilityIdChon_, 0, false, danhSachSan_, loiTaiTaiDuLieu_)) {
         for (auto* field = danhSachSan_.get_head(); field != nullptr;
              field = field->next) {
             loaiSanCoSan_[field->data.size] = true;

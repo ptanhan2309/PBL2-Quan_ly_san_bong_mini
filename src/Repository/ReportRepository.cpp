@@ -20,6 +20,7 @@ bool ReportRepository::loadFields(
         ReportFieldRecord field;
         field.fieldId = record.fieldId;
         field.ownerUserId = record.ownerId;
+        field.facilityId = record.facilityKey();
         field.name = record.name;
         field.size = record.size;
         field.underMaintenance = record.status != 0;
@@ -27,7 +28,7 @@ bool ReportRepository::loadFields(
         for (auto* priceNode = prices.get_head(); priceNode != nullptr;
              priceNode = priceNode->next) {
             const VenuePriceRecord& price = priceNode->data;
-            if (price.ownerId != record.ownerId ||
+            if (price.facilityKey() != record.facilityKey() ||
                 price.fieldSize != record.size || price.durationMinutes <= 0) {
                 continue;
             }
@@ -52,7 +53,7 @@ bool ReportRepository::saveFields(
         const ReportFieldRecord& field = node->data;
         records.push_back({field.fieldId, field.ownerUserId, field.name,
                            field.size, field.underMaintenance ? 2 : 0,
-                           field.rules});
+                           field.rules, field.facilityId});
     }
     return venue_repository_.saveFields(records, error);
 }
@@ -62,7 +63,9 @@ bool ReportRepository::loadBookings(
     std::string& error
 ) const {
     LinkedList<VenueBookingRecord> venueBookings;
-    if (!venue_repository_.loadBookings(venueBookings, error)) return false;
+    LinkedList<VenueFieldRecord> fields;
+    if (!venue_repository_.loadBookings(venueBookings, error) ||
+        !venue_repository_.loadFields(fields, error)) return false;
     bookings.clear();
     for (auto* node = venueBookings.get_head(); node != nullptr;
          node = node->next) {
@@ -71,6 +74,10 @@ bool ReportRepository::loadBookings(
         booking.bookingId = record.bookingId;
         booking.fieldId = record.fieldId;
         booking.ownerUserId = record.ownerId;
+        const auto* field = fields.findIf([&](const VenueFieldRecord& f){
+            return f.fieldId == record.fieldId && f.ownerId == record.ownerId;
+        });
+        booking.facilityId = field ? field->facilityKey() : record.ownerId;
         booking.customerId = record.customerId;
         booking.customerName = record.customerName;
         booking.customerPhone = record.customerPhone;

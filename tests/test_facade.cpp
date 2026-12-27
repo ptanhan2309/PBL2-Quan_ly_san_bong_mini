@@ -112,6 +112,54 @@ int main() {
     assert(facade.huyDonDat(ids.get_head()->data, newPhone).ok);
     assert(facade.capNhatThongTinUser(newPhone, oldName, oldPhone).ok);
 
+    // Cơ sở mới và cơ sở mặc định phải tách hoàn toàn ở API mà GUI sử dụng.
+    assert(facade.dangNhap("0901234567", "123456").ok);
+    const auto defaultId = facade.getCoSoDangChon();
+    assert(!defaultId.empty());
+    const auto old = facade.getDanhSachSanBongCuaChuSan().size();
+    VenueFacilityRecord facility;
+    facility.name = "Cơ sở kiểm thử"; facility.address = "Đà Nẵng"; facility.phone = "0901234567";
+    facility.openTime = "08:00"; facility.closeTime = "20:00";
+    const int counts[] = {1, 1, 0};
+    const long long rates[] = {180000, 280000, 480000};
+    std::vector<std::string> codes;
+    assert(facade.taoCumSan(facility, counts, rates, "Test", codes).ok);
+    assert(codes.size() == 2);
+    const auto newId = facade.getCoSoDangChon();
+    assert(newId != defaultId);
+    assert(facade.getDanhSachSanBongCuaChuSan().size() == 2);
+    assert(facade.getGiaMaTran("10:00 - 11:00", 5) == 180000);
+    assert(facade.chonCoSo(defaultId));
+    assert(facade.getDanhSachSanBongCuaChuSan().size() == old);
+    assert(facade.chonCoSo(newId));
+    std::vector<std::string> extra;
+    assert(facade.taoNhieuSan(11, 1, "", extra).ok);
+    assert(facade.getDanhSachSanBongCuaChuSan().size() == 3);
+    assert(facade.getBaoCaoDashboard(metrics, doanhThuTheoNgay, luotDatGanDay, err, newId));
+    assert(metrics.totalFields == 3);
+    assert(!facade.chonCoSo("invalid"));
+    assert(facade.getCoSoDangChon() == newId);
+    assert(facade.dangNhap("0909876543", "123456").ok);
+    assert(facade.getCoSoDangChon().empty());
+    assert(!facade.chonCoSo(newId));
+    VenueBookingRequest clusterRequest;
+    clusterRequest.customerId = "US02"; clusterRequest.customerName = oldName;
+    clusterRequest.customerPhone = oldPhone; clusterRequest.fieldId = codes.front();
+    clusterRequest.date = TestDates::isoAfterDays(2);
+    clusterRequest.startTime = "10:00"; clusterRequest.durationMinutes = 60;
+    std::string newBooking;
+    assert(facade.datSanTheoKhungGio(clusterRequest, newBooking, err));
+    assert(facade.dangNhap("0901234567", "123456").ok);
+    const auto filtered = facade.getLichSuDatCuaKhachCuaChuSan(oldPhone, newId);
+    assert(std::any_of(filtered.begin(), filtered.end(), [&](const auto& booking){
+        return booking.maDon == newBooking && booking.facilityId == newId;
+    }));
+    const auto defaultHistory = facade.getLichSuDatCuaKhachCuaChuSan(oldPhone, defaultId);
+    assert(std::none_of(defaultHistory.begin(), defaultHistory.end(), [&](const auto& booking){
+        return booking.maDon == newBooking;
+    }));
+    std::cout << "[PASS] Facade multi-facility selection, quick create, booking, report and customer history.\n";
+
     std::cout << ">>> ALL TASK 10 FACADE TESTS PASSED! <<<" << std::endl;
     return 0;
 }

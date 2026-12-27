@@ -6,6 +6,7 @@
 #include <iostream>
 #include <sstream>
 #include "Core/DateTime.h"
+#include "Service/VenueRules.h"
 #include "Core/HashTable.h"
 #include "Field/Field.h"
 #include "GUI/App/Session.h"
@@ -17,13 +18,23 @@ using namespace detail;
 
 std::vector<KhachHangInfo> Facade::getDanhSachKhachHang() const { return danhSachKhachHang_; }
 
-std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan() const {
+std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan(const std::string& facilityId) const {
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) return {};
-    std::unordered_map<std::string, bool> booked;
-    for (const auto& b : danhSachDonDat_) if (b.ownerUserId == owner->get_user_id()) booked[b.customerId] = true;
+    std::unordered_map<std::string, KhachHangInfo> booked;
+    for (const auto& b : danhSachDonDat_) if (b.ownerUserId == owner->get_user_id() &&
+        (facilityId.empty() || b.facilityId == facilityId)) {
+        auto& stats = booked[b.customerId];
+        if (VenueRules::isCancelled(b.trangThai)) ++stats.soLanHuy;
+        else ++stats.soLanDat;
+    }
     std::vector<KhachHangInfo> list;
-    for (const auto& kh : danhSachKhachHang_) if (booked[kh.id]) list.push_back(kh);
+    for (auto kh : danhSachKhachHang_) {
+        const auto it = booked.find(kh.id);
+        if (it == booked.end()) continue;
+        kh.soLanDat = it->second.soLanDat; kh.soLanHuy = it->second.soLanHuy;
+        list.push_back(kh);
+    }
     return list;
 }
 
@@ -57,7 +68,7 @@ float Facade::getDiemTrungBinhToanCoSo() const {
 std::map<std::string, float> Facade::getDiemTrungBinhTungSan() const {
     std::map<std::string, float> result;
     HashTable<std::string, float> ratings;
-    for (const auto& s : getDanhSachSanBongCuaChuSan()) result[s.maSan] = 0.0f;
+    for (const auto& s : getDanhSachSanBongCuaChuSan(true)) result[s.maSan] = 0.0f;
     std::string err;
     if (customer_service_.getAverageRatingsMap(ratings, err)) {
         for (auto& item : result) {
@@ -82,11 +93,11 @@ std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhach(const std::string& sdt) 
     return lichSu;
 }
 
-std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhachCuaChuSan(const std::string& sdt) const {
+std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId) const {
     User* owner = Session::getInstance().getUser();
     std::vector<DonDatSanInfo> history;
     if (!owner) return history;
-    for (const auto& b : getLichSuDatCuaKhach(sdt)) if (b.ownerUserId == owner->get_user_id()) history.push_back(b);
+    for (const auto& b : getLichSuDatCuaKhach(sdt)) if (b.ownerUserId == owner->get_user_id() && (facilityId.empty() || b.facilityId == facilityId)) history.push_back(b);
     return history;
 }
 
@@ -106,13 +117,13 @@ std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhach(const std::string& sdt) cons
     return list;
 }
 
-std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhachCuaChuSan(const std::string& sdt) const {
+std::vector<DanhGiaInfo> Facade::getDanhGiaCuaKhachCuaChuSan(const std::string& sdt, const std::string& facilityId) const {
     User* owner = Session::getInstance().getUser();
     std::vector<DanhGiaInfo> list;
     if (!owner) return list;
     for (const auto& r : getDanhGiaCuaKhach(sdt)) {
         for (const auto& s : danhSachSan_) {
-            if (s.maSan == r.maSan && s.ownerUserId == owner->get_user_id()) { list.push_back(r); break; }
+            if (s.maSan == r.maSan && s.ownerUserId == owner->get_user_id() && (facilityId.empty() || s.facilityId == facilityId)) { list.push_back(r); break; }
         }
     }
     return list;

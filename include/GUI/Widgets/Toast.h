@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <functional>
 
 namespace Widgets {
 
@@ -20,6 +21,8 @@ void ThemToast(const std::string& noiDung, LoaiToast loai = LoaiToast::ThongTin,
 // Các hàm tiện ích phát nhanh theo từng loại thông báo
 void ToastThanhCong(const std::string& noiDung);
 void ToastLoi(const std::string& noiDung);
+// LÝ DO CHỌN: App cung cấp bộ ghi log; widget vẫn kiểm thử độc lập.
+void SetErrorLogHandler(std::function<void(const std::string&)> handler);
 void ToastCanhBao(const std::string& noiDung);
 void ToastThongTin(const std::string& noiDung);
 

@@ -23,6 +23,8 @@ public:
     void reloadViewModel();
 
 private:
+    std::vector<VenueFacilityRecord> facilities_;
+    std::string facilityFilter_;
     void renderTabDanhBa();
     void renderTabDanhGia();
 

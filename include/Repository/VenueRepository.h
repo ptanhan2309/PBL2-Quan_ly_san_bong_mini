@@ -33,6 +33,14 @@ public:
 
     bool loadFacilities(LinkedList<VenueFacilityRecord>& records,
                         std::string& error) const;
+    // LÝ DO CHỌN: nhật ký ghi nhiều file cho phép phục hồi khi ứng dụng tắt đột ngột.
+    bool recoverFacilityCreation(std::string& error) const;
+    bool commitFacilityCreation(const LinkedList<VenueFacilityRecord>& facilities,
+                                const LinkedList<VenueFieldRecord>& fields,
+                                const LinkedList<VenuePriceRecord>& prices, std::string& error) const;
+    bool ensureFacilityCatalog(const LinkedList<VenueFacilityRecord>& records, std::string& error) const;
+    bool saveFacilities(const LinkedList<VenueFacilityRecord>& records,
+                        std::string& error) const;
     bool loadFields(LinkedList<VenueFieldRecord>& records,
                     std::string& error) const;
     bool saveFields(const LinkedList<VenueFieldRecord>& records,
