@@ -110,14 +110,8 @@ void ProfileScreen::renderFormThongTin() {
         std::string sDat = std::to_string(soLanDat_) + u8" lần";
         veStatRow(u8"Đặt sân thành công", sDat.c_str(), GUI::Theme::Colors::Primary);
 
-        float tyLeHuy = 0.0f;
-        int tong = soLanDat_ + soLanHuy_;
-        if (tong > 0) {
-            tyLeHuy = (static_cast<float>(soLanHuy_) / tong) * 100.0f;
-        }
-        char sHuy[64];
-        std::snprintf(sHuy, sizeof(sHuy), u8"%d lần (%.0f%%)", soLanHuy_, tyLeHuy);
-        veStatRow(u8"Đã hủy đặt sân", sHuy, (tyLeHuy > 20.0f ? GUI::Theme::Colors::Danger : GUI::Theme::Colors::Warning));
+        std::string sHuy = std::to_string(soLanHuy_) + u8" lần";
+        veStatRow(u8"Đã hủy đặt sân", sHuy.c_str(), GUI::Theme::Colors::Danger);
 
 
 
