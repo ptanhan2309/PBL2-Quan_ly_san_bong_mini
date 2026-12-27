@@ -8,7 +8,8 @@ enum class TournamentStatus {
     CONFIRMED = 1,
     IN_PROGRESS = 2,
     FINISHED = 3,
-    CANCELLED = 4
+    CANCELLED = 4,
+    EXPIRED = 5
 };
 
 // LÝ DO CHỌN: Tournament biểu diễn thực thể giải đấu gồm 11 thuộc tính,
@@ -26,6 +27,7 @@ private:
     std::string note_;
     std::string reject_reason_;
     TournamentStatus status_;
+    long long priceVnd_ = 0;
     std::string confirmed_booking_id_;
 
 public:
@@ -53,6 +55,9 @@ public:
     const std::string& getNote() const;
     const std::string& getRejectReason() const;
     TournamentStatus getStatus() const;
+    TournamentStatus effectiveStatus() const;
+    long long getPriceVnd() const { return priceVnd_; }
+    void setPriceVnd(long long price) { priceVnd_=price; }
     const std::string& getConfirmedBookingId() const;
 
     void setTournamentId(const std::string& id);

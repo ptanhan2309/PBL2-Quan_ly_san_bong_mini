@@ -133,7 +133,8 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
 
         });
         // Nút Lưu tạo giải đấu
-        ImGui::BeginDisabled(!startDateValid || !endDateValid || danhSachSan_.empty() || danhSachKhungGio_.empty());
+        Widgets::InputInt(u8"Giá thuê tổng cộng (VNĐ)","##manual_price",manualPrice_,nullptr,100000,500000);
+        ImGui::BeginDisabled(manualPrice_<=0 || !startDateValid || !endDateValid || danhSachSan_.empty() || danhSachKhungGio_.empty());
         const bool taoGiai = Widgets::NutChinh(u8"+ Xác nhận tạo giải đấu", ImVec2(-1.0f, 40.0f));
         ImGui::EndDisabled();
         if (taoGiai) {
@@ -150,6 +151,7 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
             if (formLoaiKhach_ == 0 && !danhSachKhachHang_.empty()) {
                 gMoi.tenKhachDat = danhSachKhachHang_[formIndexKhach_].hoTen;
                 gMoi.sdtKhach = danhSachKhachHang_[formIndexKhach_].sdt;
+                gMoi.requesterId=danhSachKhachHang_[formIndexKhach_].id;
             } else {
                 std::string loiSDT = Widgets::FormValidator::kiemTraSDT(formSDTKhachMoi_);
                 if (formTenKhachMoi_.empty() || !loiSDT.empty()) {
@@ -169,6 +171,7 @@ void GiaiScreen::renderTabThemGiaiThuCong() {
             gMoi.ngayBatDau = formNgayBatDau_;
             gMoi.ngayKetThuc = formNgayKetThuc_;
             gMoi.moTa = formMoTa_;
+            gMoi.giaThue=manualPrice_;
 
             // Gọi Facade kiểm tra trùng lịch và thêm giải
             auto kq = GUI::App::Facade::getInstance().taoGiaiDauThuCong(gMoi);

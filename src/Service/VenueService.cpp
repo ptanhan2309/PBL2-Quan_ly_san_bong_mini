@@ -1,9 +1,11 @@
 #include "Service/VenueService.h"
+#include "Storage/BookingTransaction.h"
 
 VenueService::VenueService(const VenueRepository& repository)
     : repository_(repository), pricing_service_(repository) {}
 
 bool VenueService::initializeStorage(std::string& error) const {
+    if (!BookingTransaction::recover(error)) return false;
     if (!repository_.recoverFacilityCreation(error)) return false;
     if (!repository_.migrateLegacyData(error)) return false;
     LinkedList<VenueFacilityRecord> facilities;

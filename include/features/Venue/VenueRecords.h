@@ -53,6 +53,7 @@ struct VenueBookingRecord {
     int durationMinutes = 60;
     long long priceVnd = 0;
     std::string status;
+    std::string reason{};
 };
 
 // LÝ DO CHỌN: Tách dữ liệu đường dẫn ảnh khỏi GUI để Repository quản lý lưu trữ.

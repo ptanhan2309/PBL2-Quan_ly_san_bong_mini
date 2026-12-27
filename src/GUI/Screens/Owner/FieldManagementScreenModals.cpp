@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <imgui.h>
+#include "GUI/Widgets/FieldPhoto.h"
 
 #include "Core/DateTime.h"
 #include "GUI/Theme/Theme.h"
@@ -127,9 +128,10 @@ void FieldManagementScreen::renderModalUploadAnhSan() {
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
-        ImGui::TextWrapped(u8"Lưu đường dẫn ảnh của sân. Phiên bản này chưa hiển thị ảnh trực tiếp.");
+        ImGui::TextWrapped(u8"Chọn ảnh PNG/JPEG (tối đa 10 MB). Ảnh được sao chép vào thư mục dự án.");
         ImGui::Spacing();
-        Widgets::InputText(u8"Đường dẫn file ảnh (hoặc URL):", "input_field_img_path", duongDanAnhMoi_);
+        Widgets::InputText(u8"Đường dẫn file ảnh:", "input_field_img_path", duongDanAnhMoi_);
+        if(Widgets::fieldPhotoPicker && Widgets::NutPhu(u8"Chọn file ảnh")){auto path=Widgets::fieldPhotoPicker();if(!path.empty())duongDanAnhMoi_=path;}
         ImGui::Spacing();
 
         if (!duongDanAnhMoi_.empty()) {

@@ -283,6 +283,8 @@ void DatSanScreen::renderBuoc4XacNhan() {
                 request.date = ngayChon_;
                 request.startTime = slot->data.startTime;
                 request.durationMinutes = thoiLuongChon_;
+                for(auto* selected=cacCaDangChon_.get_head();selected;selected=selected->next)
+                    if(selected->data.startTime==slot->data.startTime) request.expectedPriceVnd=selected->data.priceVnd;
                 requests.push_back(request);
             }
             std::string error;
@@ -297,6 +299,7 @@ void DatSanScreen::renderBuoc4XacNhan() {
                 buocHienTai_ = 5;
                 Widgets::ToastThanhCong(u8"Đã gửi yêu cầu đặt sân thành công!");
             } else {
+                cacCaDangChon_.clear(); reloadSlots(); buocHienTai_=3;
                 loiTaiTaiDuLieu_ = error;
             }
         }

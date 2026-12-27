@@ -16,7 +16,7 @@ namespace GUI::App {
 
 using namespace detail;
 
-std::vector<KhachHangInfo> Facade::getDanhSachKhachHang() const { return danhSachKhachHang_; }
+std::vector<KhachHangInfo> Facade::getDanhSachKhachHang() const { return getDanhSachKhachHangCuaChuSan(); }
 
 std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan(const std::string& facilityId) const {
     User* owner = Session::getInstance().getUser();
@@ -25,14 +25,20 @@ std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan(const std::stri
     for (const auto& b : danhSachDonDat_) if (b.ownerUserId == owner->get_user_id() &&
         (facilityId.empty() || b.facilityId == facilityId)) {
         auto& stats = booked[b.customerId];
-        if (VenueRules::isCancelled(b.trangThai)) ++stats.soLanHuy;
-        else ++stats.soLanDat;
+        VenueBookingRecord v;v.date=b.ngay;v.startTime=b.gioBatDau;v.endTime=b.gioKetThuc;v.status=b.trangThai;
+        const auto st=BookingService::effectiveStatus(v);
+        if(st=="CANCELLED") ++stats.soLanHuy;
+        else if(st=="COMPLETED") ++stats.soLanDat;
+        else if(st=="NO_SHOW") ++stats.khongDen;
+        else if(st=="AWAITING_COMPLETION") ++stats.choHoanThanh;
+        else ++stats.sapToi;
     }
     std::vector<KhachHangInfo> list;
     for (auto kh : danhSachKhachHang_) {
         const auto it = booked.find(kh.id);
         if (it == booked.end()) continue;
         kh.soLanDat = it->second.soLanDat; kh.soLanHuy = it->second.soLanHuy;
+        kh.sapToi=it->second.sapToi;kh.choHoanThanh=it->second.choHoanThanh;kh.khongDen=it->second.khongDen;
         list.push_back(kh);
     }
     return list;
@@ -40,6 +46,10 @@ std::vector<KhachHangInfo> Facade::getDanhSachKhachHangCuaChuSan(const std::stri
 
 KhachHangInfo* Facade::timKhachHangTheoSDT(const std::string& sdt) {
     // LÝ DO CHỌN: HashTable tra cứu chỉ mục khách hàng theo SĐT trong O(1).
+    auto* actor=Session::getInstance().getUser();
+    if(!actor||!actor->canManageVenue())return nullptr;
+    const auto scoped=getDanhSachKhachHangCuaChuSan();
+    if(std::none_of(scoped.begin(),scoped.end(),[&](const auto& k){return k.sdt==sdt;}))return nullptr;
     size_t idx = 0;
     if (mapIndexKhachSDT_.search(sdt, idx) && idx < danhSachKhachHang_.size()) return &danhSachKhachHang_[idx];
     return nullptr;
@@ -90,6 +100,13 @@ std::vector<DonDatSanInfo> Facade::getLichSuDatCuaKhach(const std::string& sdt) 
         if (actor->get_user_id() == customer.getUserId() ||
             (actor->canManageVenue() && b.ownerUserId == actor->get_user_id())) lichSu.push_back(b);
     }
+    for(auto& b:lichSu) {
+        VenueBookingRecord v;v.date=b.ngay;v.startTime=b.gioBatDau;v.endTime=b.gioKetThuc;v.status=b.trangThai;
+        b.trangThai=BookingService::effectiveStatus(v);
+    }
+    std::stable_sort(lichSu.begin(),lichSu.end(),[](const auto&a,const auto&b){
+        return DateTime::toIsoDate(a.ngay)+a.gioBatDau>DateTime::toIsoDate(b.ngay)+b.gioBatDau;
+    });
     return lichSu;
 }
 

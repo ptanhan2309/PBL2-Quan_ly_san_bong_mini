@@ -78,7 +78,9 @@ void BookingStatusBadge(const char* status) {
     else if (s == "PAID" || s == u8"Đã thanh toán") BadgeTrong(u8"Đã thanh toán");
     else if (s == "CANCELLED" || s == u8"Đã hủy") BadgeCanhBao(u8"Đã hủy");
     else if (s == "PENDING" || s == u8"Chờ xác nhận" || s == u8"Chờ duyệt") BadgeBaoTri(u8"Chờ xác nhận");
-    else if (s == "NO_SHOW") BadgeBaoTri(u8"Không đến");
+    else if(s=="AWAITING_COMPLETION"||s==u8"Chờ hoàn thành") BadgeBaoTri(u8"Chờ hoàn thành");
+    else if(s=="IN_PROGRESS"||s==u8"Đang sử dụng") BadgeNoiBat(u8"Đang sử dụng");
+    else if (s == "NO_SHOW"||s==u8"Không đến") BadgeBaoTri(u8"Không đến");
     else Badge(s.empty() ? u8"Chưa rõ" : s.c_str(), GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::TextSecondary);
 }
 

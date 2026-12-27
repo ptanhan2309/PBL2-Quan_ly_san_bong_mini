@@ -67,7 +67,7 @@ bool VenueRepository::seedIfNeeded(std::string& error) const {
                 hasActiveField = true;
             }
         }
-        if (!hasActiveField) continue;
+        (void)hasActiveField; // Giá dự phòng sẵn cho sân bổ sung sau.
 
         for (const int size : {5, 7, 11}) {
             for (const int duration : {60, 90}) {
@@ -157,7 +157,7 @@ bool VenueRepository::migrateLegacyData(std::string& error) const {
     for (auto* node = bookingLines.get_head(); node != nullptr; node = node->next) {
         LinkedList<std::string> parts;
         tachTruong(node->data, parts);
-        if (parts.size() != 12) needsMigration = true;
+        if (parts.size() != 12 && parts.size() != 13) needsMigration = true;
     }
     if (!needsMigration) return true;
 

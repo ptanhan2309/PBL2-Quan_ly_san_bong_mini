@@ -111,6 +111,9 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
         error = "Cơ sở chưa cấu hình giá cho ca đã chọn.";
         return false;
     }
+    if (request.expectedPriceVnd >= 0 && request.expectedPriceVnd != priceVnd) {
+        error = "Giá thuê đã thay đổi. Vui lòng kiểm tra và xác nhận lại."; return false;
+    }
     std::string conflict;
     bool hasConflict = false;
     if (!repository_.checkScheduleConflict(
@@ -119,7 +122,7 @@ bool VenueService::prepareBooking(const VenueBookingRequest& request,
         return false;
     }
     if (hasConflict) {
-        error = "Khung gio da duoc giu cho: " + conflict; return false;
+        error = "Khung giờ đã được giữ chỗ: " + conflict; return false;
     }
 
     if (!request.bookingId.empty()) {

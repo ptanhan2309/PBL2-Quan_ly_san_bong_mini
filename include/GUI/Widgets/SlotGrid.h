@@ -15,14 +15,15 @@ enum class SlotStatus {
     DaQua,     // LÝ DO CHỌN: Tách ca đã qua khỏi ca đã đặt để không thể chọn nhầm.
     DangChon,  // Vàng nhấn
     Unknown,   // No availability record: never imply free.
-    GiaiDau    // Tournament reservation
+    GiaiDau,   // Giải đấu
+    ChoHoanThanh, HoanThanh, DangSuDung, NgungHoatDong, KhongDen
 };
 
 struct SlotInfo {
     SlotStatus status = SlotStatus::Trong;
     std::string tenKhachHang;
     std::string sdt;
-    int giaTien = 0;
+    long long giaTien = 0;
     std::string ghiChu;
 };
 

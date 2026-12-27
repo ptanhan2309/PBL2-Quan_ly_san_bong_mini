@@ -30,7 +30,7 @@ bool Booking::canBeCancelledBy(const std::string& customerId, std::string& error
         error = u8"Không có quyền hủy đơn đặt sân của khách hàng khác.";
         return false;
     }
-    if (status_ == BookingStatus::COMPLETED || status_ == BookingStatus::CANCELLED) {
+    if (status_ == BookingStatus::COMPLETED || status_ == BookingStatus::CANCELLED || status_ == BookingStatus::NO_SHOW) {
         error = u8"Đơn đã hoàn tất hoặc đã hủy, không thể hủy thêm.";
         return false;
     }
@@ -48,7 +48,7 @@ bool Booking::canBeCompletedBy(const std::string& ownerId, std::string& error) c
         error = u8"Không có quyền xác nhận đơn của cơ sở khác.";
         return false;
     }
-    if (status_ == BookingStatus::CANCELLED) {
+    if (status_ == BookingStatus::CANCELLED || status_ == BookingStatus::NO_SHOW) {
         error = u8"Không thể hoàn tất đơn đã hủy.";
         return false;
     }
@@ -89,6 +89,7 @@ std::string Booking::statusToText(BookingStatus status) {
     if (status == BookingStatus::CONFIRMED) return "CONFIRMED";
     if (status == BookingStatus::COMPLETED) return "COMPLETED";
     if (status == BookingStatus::CANCELLED) return "CANCELLED";
+    if (status == BookingStatus::NO_SHOW) return "NO_SHOW";
     return "PENDING";
 }
 
@@ -96,5 +97,6 @@ BookingStatus Booking::textToStatus(const std::string& status) {
     if (status == "CONFIRMED" || status == u8"Đã xác nhận") return BookingStatus::CONFIRMED;
     if (status == "COMPLETED" || status == "PAID" || status == u8"Đã hoàn tất" || status == u8"Đã hoàn thành" || status == u8"Đã thanh toán") return BookingStatus::COMPLETED;
     if (status == "CANCELLED" || status == u8"Đã hủy") return BookingStatus::CANCELLED;
+    if (status == "NO_SHOW" || status == u8"Không đến") return BookingStatus::NO_SHOW;
     return BookingStatus::PENDING;
 }

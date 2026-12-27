@@ -18,13 +18,11 @@
 namespace GUI::Screens::Owner {
 
 OwnerShellScreen::OwnerShellScreen() {
+    bookingScreen_=std::make_unique<BookingManagementScreen>();
     dashboardScreen_ = std::make_unique<DashboardScreen>();
 
     fieldMgmtScreen_ = std::make_unique<FieldManagementScreen>([this]() {
-        selectedTab_ = 2;
-        if (wizardScreen_) {
-            wizardScreen_->onEnter();
-        }
+        switchTab(2);
     });
 
     wizardScreen_ = std::make_unique<CreateFieldWizardScreen>([this]() {
@@ -122,7 +120,8 @@ void OwnerShellScreen::renderSidebar() {
         {"1", "pitch", u8"Sân bóng"},
         {"2", "plus", u8"Khởi tạo cụm sân"},
         {"3", "users", u8"Khách hàng"},
-        {"4", "trophy", u8"Giải đấu"}
+        {"4", "trophy", u8"Giải đấu"},
+        {"5","dashboard",u8"Đơn đặt sân"}
     };
 
     int prevTab = selectedTab_;
@@ -131,17 +130,25 @@ void OwnerShellScreen::renderSidebar() {
         selectedTab_,
         224.0f,
         [this]() {
-            yeuCauDangXuat_ = true;
+            if (selectedTab_==1) fieldMgmtScreen_->requestLeave([this](){yeuCauDangXuat_=true;});
+            else yeuCauDangXuat_ = true;
         }
     );
 
-    if (selectedTab_ != prevTab) {
-        if (selectedTab_ == 0 && dashboardScreen_) dashboardScreen_->onEnter();
-        else if (selectedTab_ == 1 && fieldMgmtScreen_) fieldMgmtScreen_->reloadViewModel();
-        else if (selectedTab_ == 2 && wizardScreen_) wizardScreen_->onEnter();
-        else if (selectedTab_ == 3 && khachHangScreen_) khachHangScreen_->reloadViewModel();
-        else if (selectedTab_ == 4 && giaiScreen_) giaiScreen_->reloadViewModel();
+    if(selectedTab_!=prevTab){
+        const int next=selectedTab_;selectedTab_=prevTab;
+        if(prevTab==1)fieldMgmtScreen_->requestLeave([this,next](){switchTab(next);});
+        else switchTab(next);
     }
+}
+void OwnerShellScreen::switchTab(int tab){
+    selectedTab_=tab;
+    if(tab==0)dashboardScreen_->onEnter();
+    else if(tab==1)fieldMgmtScreen_->reloadViewModel();
+    else if(tab==2)wizardScreen_->onEnter();
+    else if(tab==3)khachHangScreen_->reloadViewModel();
+    else if(tab==4)giaiScreen_->reloadViewModel();
+    else if(tab==5)bookingScreen_->onEnter();
 }
 
 void OwnerShellScreen::renderTopBar() {
@@ -150,7 +157,8 @@ void OwnerShellScreen::renderTopBar() {
         u8"Sân bóng",
         u8"Khởi tạo cụm sân",
         u8"Khách hàng",
-        u8"Giải đấu"
+        u8"Giải đấu",
+        u8"Đơn đặt sân"
     };
 
     std::string currentTabName = tabTitles[selectedTab_];
@@ -186,6 +194,7 @@ void OwnerShellScreen::renderContentArea() {
         case 4:
             if (giaiScreen_) giaiScreen_->render();
             break;
+        case 5: bookingScreen_->render(); break;
         default:
             break;
     }

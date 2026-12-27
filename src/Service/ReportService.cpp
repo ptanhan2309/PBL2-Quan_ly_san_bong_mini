@@ -210,15 +210,15 @@ bool ReportService::buildOwnerDashboard(
          bookingNode != nullptr;
          bookingNode = bookingNode->next) {
         const ReportBookingRecord& booking = bookingNode->data;
-        if (booking.customerPhone.empty() ||
-            daChon(countedCustomers, booking.customerPhone)) {
+        if (booking.customerId.empty() || laDonDaHuy(booking.status) || booking.status == "NO_SHOW" ||
+            daChon(countedCustomers, booking.customerId)) {
             continue;
         }
         int firstBookingDate = 0;
         for (auto* candidate = ownerBookings.get_head();
              candidate != nullptr;
              candidate = candidate->next) {
-            if (candidate->data.customerPhone == booking.customerPhone) {
+            if (candidate->data.customerId == booking.customerId && !laDonDaHuy(candidate->data.status) && candidate->data.status != "NO_SHOW") {
                 const int candidateDate = ngayThanhSo(candidate->data.date);
                 if (candidateDate > 0 &&
                     (firstBookingDate == 0 || candidateDate < firstBookingDate)) {
@@ -226,12 +226,25 @@ bool ReportService::buildOwnerDashboard(
                 }
             }
         }
-        countedCustomers.push_back(booking.customerPhone);
+        countedCustomers.push_back(booking.customerId);
         if (firstBookingDate >= monthStart && firstBookingDate < nextMonthStart) {
             ++metrics.newCustomersThisMonth;
         }
     }
 
+    LinkedList<Tournament> tournaments;
+    if (!repository_.loadTournaments(tournaments,error)) return false;
+    for (auto* n=tournaments.get_head();n;n=n->next) {
+        const auto& t=n->data;
+        if (t.effectiveStatus()!=TournamentStatus::FINISHED || t.getPriceVnd()<=0) continue;
+        const auto* f=fields.findIf([&](const auto& x){return x.fieldId==t.getRequestedFieldId() &&
+            x.ownerUserId==ownerUserId && (facilityId.empty() || x.facilityId==facilityId);});
+        if (!f) continue;
+        int day=ngayThanhSo(t.getEndDate());
+        if (day>=monthStart && day<nextMonthStart) metrics.monthlyRevenueVnd+=t.getPriceVnd();
+        for (size_t i=0;i<lastSevenKeys.size();++i)
+            if (day==lastSevenKeys[i]) lastSevenRevenue[i]+=t.getPriceVnd();
+    }
     bool hasRevenue = false;
     for (long long amount : lastSevenRevenue) {
         hasRevenue = hasRevenue || amount > 0;

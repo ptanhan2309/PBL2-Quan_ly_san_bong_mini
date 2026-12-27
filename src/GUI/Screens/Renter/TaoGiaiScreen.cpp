@@ -1,4 +1,5 @@
 #include "GUI/Screens/Renter/TaoGiaiScreen.h"
+#include "GUI/Widgets/Modal.h"
 
 #include <algorithm>
 #include <ctime>
@@ -52,6 +53,7 @@ const char* tenTrangThaiGiai(GUI::App::TrangThaiGiaiDau tt) {
         case GUI::App::TrangThaiGiaiDau::DangDienRa: return u8"Đang diễn ra";
         case GUI::App::TrangThaiGiaiDau::DaKetThuc:  return u8"Đã kết thúc";
         case GUI::App::TrangThaiGiaiDau::TuChoi:     return u8"Bị từ chối";
+        case GUI::App::TrangThaiGiaiDau::HetHan: return u8"Hết hạn";
         case GUI::App::TrangThaiGiaiDau::DaHuy:      return u8"Đã hủy";
     }
     return u8"Không xác định";
@@ -88,8 +90,9 @@ void TaoGiaiScreen::onExit() {
 
 void TaoGiaiScreen::reloadViewModel() {
     auto& facade = GUI::App::Facade::getInstance();
+    facade.refreshCache();
     User* curUser = GUI::App::Session::getInstance().getUser();
-    const std::string sanDaChon = formSanIndex_ < 0
+    const std::string sanDaChon = (formSanIndex_ < 0 || static_cast<size_t>(formSanIndex_)>=danhSachSan_.size())
         ? std::string() : danhSachSan_[formSanIndex_].maSan;
     danhSachSan_ = facade.getDanhSachSanBong();
     danhSachSan_.erase(std::remove_if(danhSachSan_.begin(), danhSachSan_.end(),
@@ -302,8 +305,17 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
                 } else {
                     Widgets::TextCell(row.oDuLieu[col].c_str());
                 }
-            }
+            }, [this](const Widgets::TableRow& row){tableState_.idDangChon=row.id;}
         );
+        const auto selected=tableState_.idDangChon;
+        auto it=std::find_if(tableRows_.begin(),tableRows_.end(),[&](const auto& row){return row.id==selected;});
+        if(it!=tableRows_.end() && it->oDuLieu[4]==u8"Chờ duyệt" && Widgets::NutNguyHiem(u8"Rút yêu cầu đã chọn"))
+            Widgets::MoModalXacNhan(u8"Xác nhận rút yêu cầu");
+        Widgets::ModalXacNhan(u8"Xác nhận rút yêu cầu",u8"Bạn muốn rút yêu cầu tổ chức giải này?",[this,selected](){
+            auto result=GUI::App::Facade::getInstance().rutYeuCauGiai(selected);
+            if(result.ok)reloadViewModel();else Widgets::ToastLoi(result.loi);
+        });
+
     });
 }
 

@@ -26,6 +26,9 @@ public:
                         LinkedList<std::string>& bookingIds,
                         std::string& error);
     bool cancelBooking(const std::string& bookingId, const std::string& customerId, std::string& error);
+    static std::string effectiveStatus(const VenueBookingRecord& booking);
+    bool ownerResolve(const std::string& owner, const std::string& bookingId,
+                      bool noShow, const std::string& reason, std::string& error);
     bool completeBooking(const std::string& requesterOwnerId,
                          const std::string& bookingId, std::string& error);
 };

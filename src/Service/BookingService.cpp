@@ -1,4 +1,5 @@
 ﻿#include "Service/BookingService.h"
+#include "Storage/BookingTransaction.h"
 #include "Service/CustomerService.h"
 
 #include "Booking/Booking.h"
@@ -139,6 +140,7 @@ bool BookingService::cancelBooking(const std::string& bookingId,
             return false;
         }
         *booking = BookingRepository::toRecord(domainBooking);
+        BookingTransaction transaction; if(!transaction.begin(error))return false;
         if (!booking_repository_.saveAll(bookings, error)) return false;
 
         std::string custErr;
@@ -154,7 +156,7 @@ bool BookingService::cancelBooking(const std::string& bookingId,
             return false;
         }
         error.clear();
-        return true;
+        return transaction.commit(error);
     }
     error = "Không tìm thấy đơn đặt sân cần hủy.";
     return false;
@@ -171,6 +173,7 @@ bool BookingService::completeBooking(const std::string& requesterOwnerId,
             return record.bookingId == bookingId;
         });
     if (booking != nullptr) {
+        if (requesterOwnerId.empty() || requesterOwnerId != booking->ownerId) { error="Không có quyền xử lý đơn."; return false; }
         Booking domainBooking = BookingRepository::toDomain(*booking);
         if (!domainBooking.canBeCompletedBy(requesterOwnerId, error)) return false;
 
@@ -193,6 +196,7 @@ bool BookingService::completeBooking(const std::string& requesterOwnerId,
 
         if (!domainBooking.complete(requesterOwnerId, error)) return false;
         *booking = BookingRepository::toRecord(domainBooking);
+        BookingTransaction transaction; if(!transaction.begin(error))return false;
         if (!booking_repository_.saveAll(bookings, error)) return false;
 
         std::string custErr;
@@ -206,7 +210,7 @@ bool BookingService::completeBooking(const std::string& requesterOwnerId,
             return false;
         }
         error.clear();
-        return true;
+        return transaction.commit(error);
     }
     error = "Không tìm thấy đơn đặt sân cần hoàn tất.";
     return false;
@@ -214,3 +218,43 @@ bool BookingService::completeBooking(const std::string& requesterOwnerId,
 
 
 
+
+std::string BookingService::effectiveStatus(const VenueBookingRecord& b) {
+    const auto st = Booking::textToStatus(b.status);
+    if (st != BookingStatus::CONFIRMED && st != BookingStatus::PENDING)
+        return Booking::statusToText(st);
+    const auto day = DateTime::toIsoDate(b.date);
+    if (!day.empty() && (day < DateTime::today() ||
+        (day == DateTime::today() && b.endTime <= DateTime::nowTime()))) return "AWAITING_COMPLETION";
+    if (day == DateTime::today() && b.startTime <= DateTime::nowTime()) return "IN_PROGRESS";
+    return Booking::statusToText(st);
+}
+
+bool BookingService::ownerResolve(const std::string& owner, const std::string& bookingId,
+                                  bool noShow, const std::string& reason, std::string& error) {
+    LinkedList<VenueBookingRecord> bookings;
+    if (!booking_repository_.loadAll(bookings,error)) return false;
+    const auto original = bookings;
+    auto* b = bookings.findIf([&](const auto& x){return x.bookingId == bookingId;});
+    if (!b || owner.empty() || b->ownerId != owner) {error="Không có quyền xử lý đơn này.";return false;}
+    const auto st = Booking::textToStatus(b->status);
+    if (st != BookingStatus::CONFIRMED && st != BookingStatus::PENDING) {
+        error = "Đơn đã kết thúc, không thể thay đổi."; return false;
+    }
+    if (noShow && effectiveStatus(*b) != "AWAITING_COMPLETION") {
+        error="Chỉ đánh dấu không đến sau khi ca kết thúc."; return false;
+    }
+    if (!noShow && (reason.find_first_not_of(" \t\r\n") == std::string::npos || reason.find_first_of("|\r\n") != std::string::npos)) {
+        error="Vui lòng nhập lý do hủy hợp lệ."; return false;
+    }
+    b->status=noShow?"NO_SHOW":"CANCELLED"; b->reason=reason;
+    // Không đến không tính là lượt sử dụng hoặc hủy.
+    BookingTransaction transaction;if(!transaction.begin(error))return false;
+    if (!booking_repository_.saveAll(bookings,error)) return false;
+    if (!noShow && !customer_service_.recordCancellation(b->customerId,b->bookingId,error)) {
+        std::string rollback;
+        if (!booking_repository_.saveAll(original,rollback)) error += " | " + rollback;
+        return false;
+    }
+    return transaction.commit(error);
+}

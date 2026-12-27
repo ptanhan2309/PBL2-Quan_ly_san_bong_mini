@@ -71,7 +71,7 @@ bool TournamentRepository::loadAll(LinkedList<Tournament>& tournaments,
     for (auto* node = lines.get_head(); node != nullptr; node = node->next) {
         LinkedList<std::string> parts;
         tachTruong(node->data, parts);
-        if (parts.size() < 7 || parts.size() > 11) {
+        if (parts.size() < 7 || parts.size() > 12) {
             error = "Bản ghi giải đấu trong data/tournaments.txt sai số trường.";
             return false;
         }
@@ -97,7 +97,7 @@ bool TournamentRepository::loadAll(LinkedList<Tournament>& tournaments,
         }
         if (statusStr != nullptr) {
             int code = 0;
-            if (!tachSoKhongAm(*statusStr, code) || code > 4) {
+            if (!tachSoKhongAm(*statusStr, code) || code > 5) {
                 error = "Trạng thái giải đấu trong data/tournaments.txt không hợp lệ.";
                 return false;
             }
@@ -118,6 +118,12 @@ bool TournamentRepository::loadAll(LinkedList<Tournament>& tournaments,
             timeSlot ? *timeSlot : "",
             rejectReason ? *rejectReason : ""
         );
+        if (const auto* price=layTruong(parts,11)) {
+            try { size_t used=0; auto amount=std::stoll(*price,&used);
+                if (used!=price->size() || amount<0 || amount>10000000000LL) throw std::invalid_argument("price");
+                t.setPriceVnd(amount);
+            } catch (...) { error="Giá giải đấu không hợp lệ.";return false; }
+        }
         loaded.push_back(t);
     }
     tournaments = std::move(loaded);
@@ -139,7 +145,7 @@ bool TournamentRepository::saveAll(const LinkedList<Tournament>& tournaments,
     for (auto* node = tournaments.get_head(); node != nullptr; node = node->next) {
         const Tournament& t = node->data;
         const int status = static_cast<int>(t.getStatus());
-        if (status < 0 || status > 4) {
+        if (status < 0 || status > 5) {
             error = "Không thể lưu giải đấu có trạng thái không hợp lệ.";
             return false;
         }
@@ -154,7 +160,7 @@ bool TournamentRepository::saveAll(const LinkedList<Tournament>& tournaments,
             FileManager::join(t.getTimeSlot()) + "|" +
             FileManager::join(t.getNote()) + "|" +
             FileManager::join(t.getRejectReason()) + "|" +
-            std::to_string(status);
+            std::to_string(status) + "|" + std::to_string(t.getPriceVnd());
         lines.push_back(line);
     }
     if (!file_manager_.writeAllLines("data/tournaments.txt", lines, error)) {
@@ -167,9 +173,9 @@ bool TournamentRepository::saveAll(const LinkedList<Tournament>& tournaments,
 bool TournamentRepository::save(const Tournament& tournament, std::string& error) {
     LinkedList<Tournament> list;
     if (!loadAll(list, error)) return false;
-    if (tournament.getTournamentId().empty()) { error = "Tournament ID is required"; return false; }
+    if (tournament.getTournamentId().empty()) { error = "Cần mã giải đấu."; return false; }
     for (auto* n = list.get_head(); n; n = n->next) {
-        if (n->data.getTournamentId() == tournament.getTournamentId()) { error = "Duplicate tournament ID"; return false; }
+        if (n->data.getTournamentId() == tournament.getTournamentId()) { error = "Mã giải đấu đã tồn tại."; return false; }
     }
     list.push_back(tournament);
     return saveAll(list, error);
@@ -184,7 +190,7 @@ bool TournamentRepository::update(const Tournament& tournament, std::string& err
         },
         tournament);
     if (!found) {
-        error = "Tournament not found"; return false;
+        error = "Không tìm thấy giải đấu."; return false;
     }
     return saveAll(list, error);
 }
@@ -212,6 +218,6 @@ bool TournamentRepository::findById(const std::string& tournamentId,
             return true;
         }
     }
-    error = "Khong tim thay giai dau: " + tournamentId;
+    error = "Không tìm thấy giải đấu: " + tournamentId;
     return false;
 }

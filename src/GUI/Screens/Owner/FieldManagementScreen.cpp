@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "Core/DateTime.h"
+#include "GUI/App/ViewFormat.h"
 #include "GUI/Theme/Theme.h"
 #include "GUI/App/Session.h"
 #include "GUI/Widgets/Badge.h"
@@ -34,7 +35,7 @@ void FieldManagementScreen::onEnter() {
         {u8"Loại sân", 100.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Giá thuê (VNĐ/h)", 130.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Trạng thái", 120.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Hành động", 270.0f, ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort}
+        {u8"Hành động", 305.0f, ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort}
     };
 
     reloadViewModel();
@@ -45,7 +46,6 @@ void FieldManagementScreen::onExit() {
 
 void FieldManagementScreen::reloadViewModel() {
     auto& facade = GUI::App::Facade::getInstance();
-    giaChoLuu_.clear();
     loiGiaThue_.clear();
     facilities_ = facade.getCoSoCuaChuSan();
     coSoChon_ = facade.getCoSoDangChon();
@@ -70,8 +70,8 @@ void FieldManagementScreen::reloadViewModel() {
             san.maSan,
             san.tenSan,
             u8"Sân " + std::to_string(san.loaiSan) + u8" người",
-            std::to_string(san.giaThueGio),
-            san.dangBaoTri ? u8"Bảo trì" : u8"Sẵn sàng",
+            GUI::App::ViewFormat::nhomNghin(san.giaThueGio),
+            !san.coSoHoatDong || san.fieldStatus==1 ? u8"Ngừng hoạt động" : san.fieldStatus==2 ? u8"Bảo trì" : u8"Sẵn sàng",
             "" // Cột hành động
         };
         tableRowsSan_.push_back(row);
@@ -90,15 +90,17 @@ void FieldManagementScreen::reloadViewModel() {
 }
 
 void FieldManagementScreen::render() {
-    auto& facade = GUI::App::Facade::getInstance();
-    if (Widgets::FacilityPicker("##owner_facility", facilities_, coSoChon_)) {
-        if (facade.chonCoSo(coSoChon_)) {
-            maSanDangSua_.clear(); maSanCanXoa_.clear(); maSanUploadAnh_.clear(); bookingToComplete_.clear();
-            reloadViewModel();
-        }
+    auto desired=coSoChon_;
+    if(Widgets::FacilityPicker("##owner_facility",facilities_,desired) && desired!=coSoChon_) {
+        requestLeave([this,desired](){
+            if(GUI::App::Facade::getInstance().chonCoSo(desired)){
+                maSanDangSua_.clear();maSanCanXoa_.clear();maSanUploadAnh_.clear();bookingToComplete_.clear();
+                reloadViewModel();
+            }
+        });
     }
     if (Widgets::NutChinh(u8"+ Khởi tạo cụm sân mới", ImVec2(220, 34)) && onChuyenSangWizardCallback_)
-        { onChuyenSangWizardCallback_(); return; }
+        { onChuyenSangWizardCallback_(); }
     if (coSoChon_.empty()) { ImGui::TextUnformatted(u8"Chưa có cơ sở để quản lý."); return; }
     if (ImGui::GetContentRegionAvail().x >= 420.0f) ImGui::SameLine();
     if (Widgets::NutPhu(coSoActive_ ? u8"Ngừng hoạt động" : u8"Mở lại cơ sở", ImVec2(180, 34)))
@@ -113,7 +115,7 @@ void FieldManagementScreen::render() {
         const bool a = ImGui::RadioButton(u8"Xem ca 60 phút", viewDuration_ == 60);
         ImGui::SameLine();
         const bool b = ImGui::RadioButton(u8"Xem ca 90 phút", viewDuration_ == 90);
-        if (a || b) { viewDuration_ = a ? 60 : 90; reloadViewModel(); }
+        if ((a && viewDuration_!=60)||(b && viewDuration_!=90)) requestLeave([this,a](){viewDuration_=a?60:90;reloadViewModel();});
     }
     ImGui::Spacing();
     // LÝ DO CHỌN: Tab Bar chuẩn Modern SaaS không cần ép màu chữ WhiteCard,
@@ -147,6 +149,7 @@ void FieldManagementScreen::render() {
     renderModalSuaSan();
     renderModalThemNhanh();
     renderModalUploadAnhSan();
+    renderPendingNavigation();
 }
 
 void FieldManagementScreen::renderTabDanhSachSan() {
@@ -164,18 +167,19 @@ void FieldManagementScreen::renderTabDanhSachSan() {
         ImGui::Spacing();
 
         // Render Table danh sách sân bóng
-        std::string toggleId;
+        std::string toggleId; int nextStatus=0;
         Widgets::Table(
             "tbl_field_list",
             tableColsSan_,
             tableRowsSan_,
             tableStateSan_,
-            [this, &toggleId](const Widgets::TableRow& row, int col) {
+            [this, &toggleId,&nextStatus](const Widgets::TableRow& row, int col) {
                 if (col == 4) {
                     Widgets::CanGiuaHang(24.0f);
                     // Trạng thái: hiển thị Badge
                     bool isBaoTri = (row.oDuLieu[4] == u8"Bảo trì");
-                    if (isBaoTri) {
+                    if(row.oDuLieu[4]==u8"Ngừng hoạt động") Widgets::BadgeCanhBao(u8"Ngừng hoạt động");
+                    else if (isBaoTri) {
                         Widgets::BadgeBaoTri(u8"Bảo trì");
                     } else {
                         Widgets::BadgeTrong(u8"Sẵn sàng");
@@ -199,13 +203,13 @@ void FieldManagementScreen::renderTabDanhSachSan() {
 
                     ImGui::SameLine(0.0f, 6.0f);
 
-                    // Nút Khóa/Mở bảo trì
-                    bool isBaoTri = (row.oDuLieu[4] == u8"Bảo trì");
-                    const char* btnBtLabel = isBaoTri ? u8"Mở##" : u8"Khóa##";
-                    if (Widgets::NutPhu((std::string(btnBtLabel) + maSan).c_str(), ImVec2(56.0f, 26.0f))) {
-                        toggleId = maSan;
+                    if(ImGui::SmallButton(u8"Trạng thái")) ImGui::OpenPopup("##field_status");
+                    if(ImGui::BeginPopup("##field_status")){
+                        if(ImGui::Selectable(u8"Sẵn sàng")){toggleId=maSan;nextStatus=0;}
+                        if(ImGui::Selectable(u8"Bảo trì")){toggleId=maSan;nextStatus=2;}
+                        if(ImGui::Selectable(u8"Ngừng hoạt động")){toggleId=maSan;nextStatus=1;}
+                        ImGui::EndPopup();
                     }
-
                     ImGui::SameLine(0.0f, 6.0f);
 
                     if (Widgets::NutPhu(u8"Ảnh", ImVec2(52.0f, 26.0f))) {
@@ -227,7 +231,7 @@ void FieldManagementScreen::renderTabDanhSachSan() {
             }
         );
         if (!toggleId.empty()) {
-            const auto kq = GUI::App::Facade::getInstance().toggleBaoTriSan(toggleId);
+            const auto kq = GUI::App::Facade::getInstance().setTrangThaiSan(toggleId,nextStatus);
             if (kq.ok) reloadViewModel();
             else if (!kq.loi.empty()) Widgets::ToastLoi(kq.loi);
         }

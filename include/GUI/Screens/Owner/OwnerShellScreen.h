@@ -3,6 +3,7 @@
 #include <memory>
 #include "GUI/App/Screen.h"
 #include "GUI/Screens/Owner/CreateFieldWizardScreen.h"
+#include "GUI/Screens/Owner/BookingManagementScreen.h"
 #include "GUI/Screens/Owner/DashboardScreen.h"
 #include "GUI/Screens/Owner/FieldManagementScreen.h"
 #include "GUI/Screens/Owner/GiaiScreen.h"
@@ -27,6 +28,8 @@ private:
     void renderContentArea();
 
     int selectedTab_ = 0;
+    void switchTab(int tab);
+    std::unique_ptr<BookingManagementScreen> bookingScreen_;
     bool yeuCauDangXuat_ = false;
 
     // Các màn hình con chuyên trách

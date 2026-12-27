@@ -47,13 +47,14 @@ struct SanBongInfo {
     std::string ownerUserId;
     std::string tenSan;      // ví dụ: "Sân 5 số 01"
     int loaiSan = 5;         // 5, 7, 11 người
-    int giaThueGio = 0; // VNĐ / giờ
+    long long giaThueGio = 0; // VNĐ / giờ
     bool dangBaoTri = false; // true: bảo trì, false: sẵn sàng
     std::string quyDinh;     // Quy định sử dụng sân
     std::string hinhAnh;     // Đường dẫn ảnh sân bóng do chủ sân upload
     std::string facilityId{};
     std::string tenCoSo{};
     bool coSoHoatDong = true;
+    int fieldStatus = 0;
 };
 // Cấu trúc dữ liệu Khung giờ
 struct KhungGioInfo {
@@ -73,11 +74,12 @@ struct DonDatSanInfo {
     std::string ngay;        // "dd/MM/yyyy"
     std::string khungGio;    // "17:30 - 19:00"
     int thoiLuongPhut = 90;
-    int giaTien = 0;
+    long long giaTien = 0;
     std::string trangThai;   // "Đã xác nhận", "Đã hoàn thành", "Đã hủy"
     std::string gioBatDau;
     std::string facilityId{};
     std::string tenCoSo{};
+    std::string gioKetThuc{}, lyDo{};
 };
 // Cấu trúc dữ liệu Khách hàng
 struct KhachHangInfo {
@@ -86,6 +88,7 @@ struct KhachHangInfo {
     std::string sdt;
     int soLanDat = 0;
     int soLanHuy = 0;
+    int sapToi=0, choHoanThanh=0, khongDen=0;
 };
 // Cấu trúc Đánh giá nhận xét
 struct DanhGiaInfo {
@@ -104,7 +107,8 @@ enum class TrangThaiGiaiDau {
     DangDienRa,    // Đang trong thời gian thi đấu
     DaKetThuc,     // Đã bế mạc kết thúc
     TuChoi,        // Bị từ chối (trùng lịch sân hoặc quy định)
-    DaHuy          // Đã hủy
+    DaHuy,         // Đã hủy
+    HetHan
 };
 // Cấu trúc dữ liệu Giải đấu / Sự kiện sân bóng
 struct GiaiDauInfo {
@@ -119,6 +123,8 @@ struct GiaiDauInfo {
     std::string moTa;            // Điều lệ và quy chế thi đấu
     std::string ghiChuTuChoi;    // Lý do từ chối nếu có
     TrangThaiGiaiDau trangThai = TrangThaiGiaiDau::ChoDuyet;
+    long long giaThue=0;
+    std::string requesterId{};
 };
 // LÝ DO CHỌN: Facade là lớp trung gian độc lập duy nhất giữa GUI và nghiệp vụ,
 // chuyển tiếp báo cáo và thao tác quản lý mà không chứa phép tổng hợp của Dashboard.
@@ -208,6 +214,8 @@ public:
         std::vector<std::string>& outMaSan
     );
     KetQua suaSanBong(const std::string& maSan, const std::string& tenSan, int loaiSan, int giaThue);
+    KetQua setTrangThaiSan(const std::string& maSan,int status);
+    KetQua savePriceBatch(const LinkedList<VenuePriceRecord>& changes);
     KetQua toggleBaoTriSan(const std::string& maSan);
     KetQua xoaSanBong(const std::string& maSan);
     KetQua uploadAnhSan(const std::string& maSan, const std::string& duongDanAnh);
@@ -221,11 +229,11 @@ public:
         const std::string& gioDong,
         int buocPhut
     );
-    int getGiaMaTran(const std::string& khungGioStr, int loaiSan) const;
+    long long getGiaMaTran(const std::string& khungGioStr, int loaiSan) const;
     KetQua capNhatGiaMaTran(
         const std::string& khungGioStr,
         int loaiSan,
-        int giaMoi,
+        long long giaMoi,
         bool apDungTatCaCungLoai
     );
     std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> getTinhTrangSlotTheoNgay(const std::string& ngay, int duration = 0);
@@ -255,7 +263,8 @@ public:
     int getSoLuongYeuCauChoDuyet() const;
     GiaiDauInfo* getGiaiDau(const std::string& maGiai);
     // Duyệt giải đấu (Nghiệp vụ tự động kiểm tra trùng lịch sân bóng)
-    KetQua duyetGiaiDau(const std::string& maGiai);
+    KetQua duyetGiaiDau(const std::string& maGiai,long long price=0);
+    KetQua rutYeuCauGiai(const std::string& id);
     // Từ chối yêu cầu tổ chức giải đấu
     KetQua tuChoiGiaiDau(const std::string& maGiai, const std::string& lyDo);
     // Tạo giải đấu mới thủ công
@@ -275,6 +284,8 @@ public:
                          std::string& outMaDon);
     // Hủy đơn đặt sân của khách
     KetQua huyDonDat(const std::string& maDon, const std::string& sdtKhach);
+    std::vector<DonDatSanInfo> getDonDatCuaChuSan() const;
+    KetQua xuLyDon(const std::string& id,bool noShow,const std::string& reason);
     KetQua xacNhanDaHoanThanhDon(const std::string& maDon);
     // Giải đấu do người thuê gửi yêu cầu
     std::vector<GiaiDauInfo> getGiaiDauCuaUser(const std::string& sdt) const;

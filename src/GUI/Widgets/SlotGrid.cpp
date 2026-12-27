@@ -166,7 +166,7 @@ bool SlotGrid::Render(
     // LÝ DO CHỌN: tính kích thước theo chữ thật và padding; cố định giờ/header khi cuộn.
     float timeWidth = 120;
     for (const auto& slot : danhSachKhungGio) timeWidth = std::max(timeWidth, ImGui::CalcTextSize(slot.c_str()).x + 12);
-    float slotWidth = std::max(112.0f, ImGui::CalcTextSize(u8"Đang chọn").x + 24);
+    float slotWidth = std::max(150.0f, ImGui::CalcTextSize(u8"Ngừng hoạt động").x + 24);
     for (const auto& field : danhSachMaSan) slotWidth = std::max(slotWidth, ImGui::CalcTextSize(field.c_str()).x + 24);
     const float innerWidth = timeWidth + slotWidth * danhSachMaSan.size() + 2 * totalCols * ImGui::GetStyle().CellPadding.x;
     const bool scrollX = innerWidth > ImGui::GetContentRegionAvail().x;
@@ -249,6 +249,16 @@ bool SlotGrid::Render(
                         textCol = borderCol;
                         statusLabel = u8"Giải đấu";
                         break;
+                    case SlotStatus::ChoHoanThanh:
+                        bgCol=ImVec4(1,.9f,.75f,1);borderCol=GUI::Theme::Colors::Warning;textCol=borderCol;statusLabel=u8"Chờ hoàn thành";break;
+                    case SlotStatus::HoanThanh:
+                        bgCol=ImVec4(.85f,.94f,.86f,1);borderCol=GUI::Theme::Colors::Primary;textCol=borderCol;statusLabel=u8"Hoàn thành";break;
+                    case SlotStatus::DangSuDung:
+                        bgCol=ImVec4(.87f,.9f,1,1);borderCol=GUI::Theme::Colors::Info;textCol=borderCol;statusLabel=u8"Đang sử dụng";break;
+                    case SlotStatus::KhongDen:
+                        bgCol=ImVec4(.96f,.86f,.86f,1);borderCol=GUI::Theme::Colors::Danger;textCol=borderCol;statusLabel=u8"Không đến";break;
+                    case SlotStatus::NgungHoatDong:
+                        bgCol=GUI::Theme::Colors::GrayHover;borderCol=GUI::Theme::Colors::Gray;textCol=borderCol;statusLabel=u8"Ngừng hoạt động";break;
                     case SlotStatus::Unknown:
                         bgCol = GUI::Theme::Colors::GrayHover;
                         borderCol = GUI::Theme::Colors::Border;
@@ -275,7 +285,7 @@ bool SlotGrid::Render(
                 ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
 
                 const bool actionable = choPhepChon && ((!allowBookedAction && info.status == SlotStatus::Trong) ||
-                    (allowBookedAction && info.status == SlotStatus::DaDat && !info.ghiChu.empty()));
+                    (allowBookedAction && info.status == SlotStatus::ChoHoanThanh && !info.ghiChu.empty()));
                 ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
                 ImGui::BeginDisabled(!actionable);
                 if (ImGui::Button((std::string(statusLabel) + btnId).c_str(), ImVec2(-1.0f, 30.0f))) {
@@ -297,6 +307,8 @@ bool SlotGrid::Render(
                     ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
                     ImGui::Text(u8"Sân: %s  |  Khung giờ: %s", maSan.c_str(), khungGio.c_str());
                     ImGui::Separator();
+                    ImGui::TextWrapped(u8"Trạng thái: %s",statusLabel);
+                    if (!info.ghiChu.empty() && info.status!=SlotStatus::BaoTri) ImGui::TextWrapped(u8"Thông tin: %s", info.ghiChu.c_str());
                     if (info.status == SlotStatus::DaDat) {
                         ImGui::Text(u8"Trạng thái: Đã đặt chỗ");
                         if (actionable) ImGui::TextWrapped(u8"Bấm để xác nhận hoàn thành ca.");
@@ -307,7 +319,7 @@ bool SlotGrid::Render(
                             ImGui::Text(u8"Số ĐT: %s", info.sdt.c_str());
                         }
                         if (info.giaTien > 0) {
-                            ImGui::Text(u8"Giá tiền: %d VNĐ", info.giaTien);
+                            ImGui::Text(u8"Giá tiền: %lld VNĐ", info.giaTien);
                         }
                     } else if (info.status == SlotStatus::BaoTri) {
                         ImGui::Text(u8"Trạng thái: Sân đang tạm khóa để bảo trì kỹ thuật");
@@ -326,7 +338,7 @@ bool SlotGrid::Render(
                     } else {
                         ImGui::Text(u8"Trạng thái: Còn trống - Sẵn sàng phục vụ");
                         if (info.giaTien > 0) {
-                            ImGui::Text(u8"Đơn giá niêm yết: %d VNĐ", info.giaTien);
+                            ImGui::Text(u8"Đơn giá niêm yết: %lld VNĐ", info.giaTien);
                         }
                         if (actionable) {
                             ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::GrassGreen);

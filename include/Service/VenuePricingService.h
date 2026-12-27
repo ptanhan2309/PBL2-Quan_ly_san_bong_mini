@@ -20,6 +20,8 @@ public:
                         std::string& error) const;
     bool getLowestPrice(const std::string& facilityId, long long& priceVnd,
                         std::string& error) const;
+    bool setPrices(const std::string& owner, const std::string& facility,
+                   const LinkedList<VenuePriceRecord>& changes, std::string& error) const;
     bool setFieldPrice(const std::string& requesterOwnerId, int fieldSize,
                        int durationMinutes, const std::string& startTime,
                        long long priceVnd, std::string& error,

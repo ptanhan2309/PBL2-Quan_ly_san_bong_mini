@@ -51,6 +51,7 @@ private:
     std::vector<GUI::App::GiaiDauInfo> danhSachChoDuyet_;
     std::string maGiaiDangXemDuyet_;
     std::string maGiaiCanDuyet_;
+    int approvalPrice_=0,manualPrice_=0;
     std::string maGiaiCanTuChoi_;
     std::string lyDoTuChoi_;
 

@@ -24,6 +24,7 @@ public:
 
     // Nạp lại toàn bộ ViewModel từ Facade sau khi có thay đổi dữ liệu
     void reloadViewModel();
+    void requestLeave(std::function<void()> action);
 
 private:
     void renderTabDanhSachSan();
@@ -68,7 +69,10 @@ private:
     std::vector<GUI::App::KhungGioInfo> danhSachKhungGio_;
 
     // Tab c: Giá thuê ma trận
-    bool apDungTatCaCungLoai_ = false;
+    int bulkType_=0,bulkStart_=0,bulkEnd_=0,bulkPrice_=150000;
+    std::function<void()> pendingNavigation_;
+    bool savePendingPrices();
+    void renderPendingNavigation();
     std::map<std::pair<std::string, int>, int> giaChoLuu_;
     std::string loiGiaThue_;
 

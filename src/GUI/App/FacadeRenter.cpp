@@ -15,13 +15,11 @@ namespace GUI::App {
 using namespace detail;
 
 int Facade::getSoLanHuyCuaKhach(const std::string& sdt) const {
-    Customer c("", "", "", "", ""); std::string err;
-    return customer_service_.findCustomer(sdt, c, err) ? c.getCancelCount() : 0;
+    int count=0;for(const auto& b:getLichSuDatCuaKhach(sdt))if(b.trangThai=="CANCELLED")++count;return count;
 }
 
 int Facade::getSoLanDatCuaKhach(const std::string& sdt) const {
-    Customer c("", "", "", "", ""); std::string err;
-    return customer_service_.findCustomer(sdt, c, err) ? c.getBookingCount() : 0;
+    int count=0;for(const auto& b:getLichSuDatCuaKhach(sdt))if(b.trangThai=="COMPLETED")++count;return count;
 }
 
 KetQua Facade::datNhieuCaMoi(
@@ -106,7 +104,7 @@ std::vector<GiaiDauInfo> Facade::getGiaiDauCuaUser(const std::string& sdt) const
     std::vector<GiaiDauInfo> ds;
     User* actor = Session::getInstance().getUser();
     if (!actor || !actor->canUseRenterServices() || actor->get_phone_number() != sdt) return ds;
-    for (const auto& g : danhSachGiaiDau_) if (g.sdtKhach == sdt || g.sdtKhach == actor->get_user_id()) ds.push_back(g);
+    for (const auto& g : danhSachGiaiDau_) if (g.requesterId == actor->get_user_id() || g.requesterId == sdt) ds.push_back(g);
     return ds;
 }
 
@@ -172,3 +170,30 @@ KetQua Facade::doiMatKhauUser(const std::string& sdt, const std::string& matKhau
 }
 
 }  // namespace GUI::App
+
+namespace GUI::App {
+std::vector<DonDatSanInfo> Facade::getDonDatCuaChuSan() const {
+    std::vector<DonDatSanInfo> out;
+    auto* user=Session::getInstance().getUser();
+    if(!user || !user->canManageVenue()) return out;
+    for(auto b:danhSachDonDat_) if(b.ownerUserId==user->get_user_id()) {
+        VenueBookingRecord v;v.date=b.ngay;v.startTime=b.gioBatDau;v.endTime=b.gioKetThuc;v.status=b.trangThai;
+        b.trangThai=BookingService::effectiveStatus(v);out.push_back(b);
+    }
+    return out;
+}
+KetQua Facade::xuLyDon(const std::string& id,bool noShow,const std::string& reason) {
+    auto* user=Session::getInstance().getUser();
+    if(!user || !user->canManageVenue()) return {false,"Cần đăng nhập chủ sân."};
+    std::string error;
+    if(!booking_service_.ownerResolve(user->get_user_id(),id,noShow,reason,error)) return {false,error};
+    refreshCache();return {true,loiNapDuLieu_};
+}
+KetQua Facade::rutYeuCauGiai(const std::string& id) {
+    auto* user=Session::getInstance().getUser();
+    if(!user||!user->canUseRenterServices())return {false,"Cần đăng nhập người thuê."};
+    std::string error;
+    if(!tournament_service_.withdraw(id,user->get_user_id(),error))return {false,error};
+    refreshCache();return {true,loiNapDuLieu_};
+}
+}

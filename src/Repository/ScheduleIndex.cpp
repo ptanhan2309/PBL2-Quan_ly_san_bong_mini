@@ -24,7 +24,7 @@ bool ScheduleIndex::rebuild(
 
         const std::string date = DateTime::toIsoDate(booking.date);
         if (date.empty()) {
-            error = "	Ngày đặt sân không hợp lệ";
+            error = "Ngày đặt sân không hợp lệ";
             return false;
         }
         const int start = minutes(booking.startTime);

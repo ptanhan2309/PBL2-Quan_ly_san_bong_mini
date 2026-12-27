@@ -22,6 +22,11 @@
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #endif
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 namespace GUI::App::Runtime {
 namespace fs = std::filesystem;
@@ -295,3 +300,27 @@ bool auditLegacyData(const Environment& env, fs::path& report, std::string& erro
 }
 
 }  // namespace GUI::App::Runtime
+
+namespace GUI::App::Runtime {
+bool DataLock::acquire(const Environment& env, std::string& error) {
+    // LÝ DO CHỌN: khóa tài nguyên do hệ điều hành quản lý, tự giải phóng khi tiến trình chết.
+    auto path=env.data/".gui.lock";
+#ifdef _WIN32
+    HANDLE h=CreateFileW(path.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if (h!=INVALID_HANDLE_VALUE) {handle_=h;return true;}
+#else
+    fd_=::open(path.c_str(),O_CREAT|O_RDWR,0600);
+    if (fd_>=0 && ::flock(fd_,LOCK_EX|LOCK_NB)==0) return true;
+    if (fd_>=0) {::close(fd_);fd_=-1;}
+#endif
+    error="Dữ liệu đang được sử dụng bởi một phiên khác hoặc không thể khóa dữ liệu. Hãy đóng phiên cũ.";
+    return false;
+}
+DataLock::~DataLock() {
+#ifdef _WIN32
+    if(handle_) CloseHandle(static_cast<HANDLE>(handle_));
+#else
+    if(fd_>=0) ::close(fd_);
+#endif
+}
+}

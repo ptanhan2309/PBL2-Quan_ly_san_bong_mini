@@ -1,6 +1,7 @@
 ﻿#include "GUI/Screens/Owner/KhachHangScreen.h"
 
 #include <cstdio>
+#include "GUI/Widgets/Badge.h"
 #include <string>
 #include <imgui.h>
 
@@ -15,16 +16,22 @@ namespace GUI::Screens::Owner {
 
 void KhachHangScreen::renderPanelChiTietKhachHang() {
     Widgets::Card("card_cust_detail_panel", nullptr, [this]() {
-        ImGui::AlignTextToFramePadding();
-        if (GUI::Theme::getFonts().title) ImGui::PushFont(GUI::Theme::getFonts().title);
-        ImGui::TextWrapped(u8"Chi tiết hồ sơ khách hàng");
-        if (GUI::Theme::getFonts().title) ImGui::PopFont();
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(
-            ImGui::GetCursorPosX() 
-            + ImGui::GetContentRegionAvail().x - 36.0f
-        );
-        if (Widgets::NutPhu("X##close_panel", ImVec2(36, 30))) {
+        bool closePanel = false;
+        if (ImGui::BeginTable("customer_detail_header", 2,
+                             ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX)) {
+            ImGui::TableSetupColumn("title", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("close", ImGuiTableColumnFlags_WidthFixed, 36.0f);
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            if (GUI::Theme::getFonts().title) ImGui::PushFont(GUI::Theme::getFonts().title);
+            ImGui::TextWrapped(u8"Chi tiết hồ sơ khách hàng");
+            if (GUI::Theme::getFonts().title) ImGui::PopFont();
+            ImGui::TableSetColumnIndex(1);
+            closePanel = Widgets::NutPhu("X##close_panel", ImVec2(36, 30));
+            ImGui::EndTable();
+        }
+        if (closePanel) {
             sdtDangChon_.clear();
             tableStateDanhBa_.idDangChon.clear();
             return;
@@ -34,11 +41,11 @@ void KhachHangScreen::renderPanelChiTietKhachHang() {
         ImGui::TextWrapped("%s", khachDangChon_.hoTen.c_str());
         if (GUI::Theme::getFonts().heading) ImGui::PopFont();
         ImGui::TextWrapped(u8"SĐT: %s", khachDangChon_.sdt.c_str());
-        const int tong = khachDangChon_.soLanDat + khachDangChon_.soLanHuy;
+        const int tong = khachDangChon_.soLanDat + khachDangChon_.soLanHuy + khachDangChon_.sapToi + khachDangChon_.choHoanThanh + khachDangChon_.khongDen;
         const float rate = tong ? 100.0f * khachDangChon_.soLanHuy / tong : 0.0f;
         const auto dat = [this]() {
             Widgets::Card("dat", nullptr, 10, 8, [this]() {
-                ImGui::TextWrapped(u8"Đã đặt thành công");
+                ImGui::TextWrapped(u8"Đã hoàn thành");
                 ImGui::TextColored(GUI::Theme::Colors::Primary, u8"%d lần", khachDangChon_.soLanDat);
             });
         };
@@ -49,6 +56,7 @@ void KhachHangScreen::renderPanelChiTietKhachHang() {
             });
         };
         Widgets::HaiCot("customer_metrics", 150, 150, ImGui::GetContentRegionAvail().x * 0.5f - 8, dat, huy);
+        ImGui::TextWrapped(u8"Sắp tới: %d | Chờ hoàn thành: %d | Không đến: %d",khachDangChon_.sapToi,khachDangChon_.choHoanThanh,khachDangChon_.khongDen);
         ImGui::Separator();
         // 3. Lịch sử đặt sân gần đây của khách
         ImGui::TextUnformatted(u8"Lịch sử đặt sân gần nhất:");
@@ -61,6 +69,7 @@ void KhachHangScreen::renderPanelChiTietKhachHang() {
         } else {
             for (const auto& don : lichSuDatCuaKhach_) {
                 ImGui::Bullet(); ImGui::TextWrapped(u8"%s | %s | Sân %s | %s", don.ngay.c_str(), don.tenCoSo.c_str(), don.maSan.c_str(), don.khungGio.c_str());
+                Widgets::BookingStatusBadge(don.trangThai.c_str());
             }
         }
 

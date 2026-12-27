@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <imgui.h>
+#include "GUI/Widgets/FieldPhoto.h"
 
 #include "Core/DateTime.h"
 #include "GUI/App/Facade.h"
@@ -308,15 +309,7 @@ void DatSanScreen::renderBuoc2ChonSan() {
                 ImGui::TextWrapped(u8"Thông tin sân đã chọn: %s (%s)", tenSanChon_.c_str(), maSanChon_.c_str());
                 ImGui::PopStyleColor();
 
-                if (!imgPath.empty()) {
-                    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::Success);
-                    ImGui::TextWrapped(u8"Đường dẫn ảnh sân: %s", imgPath.c_str());
-                    ImGui::PopStyleColor();
-                } else {
-                    ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::TextSecondary);
-                    ImGui::TextWrapped(u8"Chưa có ảnh riêng của sân.");
-                    ImGui::PopStyleColor();
-                }
+                Widgets::FieldPhoto(imgPath);
             }
             ImGui::EndChild();
             ImGui::PopStyleVar();

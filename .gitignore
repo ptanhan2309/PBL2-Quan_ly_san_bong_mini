@@ -8,3 +8,7 @@
 *.bak
 *.replace
 *.tmp.*
+
+# Khóa phiên GUI và nhật ký khôi phục giao dịch (không xóa khi đang chạy).
+/data/.gui.lock
+/data/booking-change.pending

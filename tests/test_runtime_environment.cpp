@@ -68,6 +68,14 @@ int main() {
     }
     assert(!fs::exists(other / "data"));
 
+    // Khóa dữ liệu ngăn hai phiên cùng ghi; tự giải phóng khi phiên kết thúc.
+    {
+        DataLock first, second;
+        assert(first.acquire(env, error));
+        assert(!second.acquire(env, error));
+    }
+    { DataLock next; assert(next.acquire(env, error)); }
+
     configureLog(env);
     log("INFO", "runtime-test-event");
     assert(logPath() == absoluteRoot / "application.log");

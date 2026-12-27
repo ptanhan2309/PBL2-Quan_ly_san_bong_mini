@@ -37,12 +37,13 @@ bool TournamentService::confirmTournament(Tournament& tournament,
                                           std::string& error) {
     Tournament current;
     if (!tournament_repository_.findById(tournament.getTournamentId(), current, error)) return false;
-    if (!current.isPending()) {
+    if (current.effectiveStatus()!=TournamentStatus::REQUESTED) {
         error = u8"Chỉ có thể duyệt yêu cầu đang chờ duyệt.";
         return false;
     }
     if (!validateSchedule(current, error) ||
         !checkOverlap(current, current.getTournamentId(), error)) return false;
+    current.setPriceVnd(tournament.getPriceVnd());
     current.confirm(bookingId);
     if (!tournament_repository_.update(current, error)) return false;
     tournament = current;
@@ -54,7 +55,7 @@ Queue<std::string> TournamentService::taoHangDoiChoDuyet(
     // Tệp dữ liệu ghi nối tiếp nên thứ tự duyệt chính là thứ tự gửi yêu cầu.
     Queue<std::string> pending;
     for (auto* n = tournaments.get_head(); n; n = n->next) {
-        if (n->data.isPending()) pending.enqueue(n->data.getTournamentId());
+        if (n->data.effectiveStatus()==TournamentStatus::REQUESTED) pending.enqueue(n->data.getTournamentId());
     }
     return pending;
 }
@@ -209,8 +210,9 @@ bool TournamentService::checkOverlap(const Tournament& tournament,
 }
 
 bool TournamentService::duyetGiaiDau(const std::string& tournamentId,
-                                    std::string& error) {
-    Tournament target(tournamentId);
+                                    std::string& error, long long priceVnd) {
+    if (priceVnd<0 || priceVnd>10000000000LL) {error="Giá giải đấu không hợp lệ.";return false;}
+    Tournament target(tournamentId); target.setPriceVnd(priceVnd);
     return confirmTournament(target, "", error);
 }
 
@@ -221,7 +223,7 @@ bool TournamentService::tuChoiGiaiDau(const std::string& tournamentId,
     if (!tournament_repository_.findById(tournamentId, target, error)) {
         return false;
     }
-    if (!target.isPending()) { error = "Chỉ có thể từ chối giải đấu đang chờ duyệt"; return false; }
+    if (target.effectiveStatus()!=TournamentStatus::REQUESTED) { error = "Chỉ có thể từ chối giải đấu đang chờ duyệt"; return false; }
     target.reject(reason.empty() ? u8"Trùng lịch sân hoặc quy mô không phù hợp." : reason);
     return tournament_repository_.update(target, error);
 }
@@ -244,6 +246,7 @@ bool TournamentService::taoGiaiDauThuCong(const Tournament& tournament,
         g.setTournamentId(buf);
     }
     g = Tournament(g.getTournamentId(), g.getRequesterUserId(), g.getName(), g.getRequestedFieldId(), g.getStartDate(), g.getEndDate(), g.getNote(), TournamentStatus::CONFIRMED, g.getConfirmedBookingId(), g.getRequesterName(), g.getTimeSlot(), g.getRejectReason());
+    g.setPriceVnd(tournament.getPriceVnd());
     if (!tournament_repository_.save(g, error)) return false;
     outId = g.getTournamentId();
     return true;
@@ -255,7 +258,7 @@ bool TournamentService::suaGiaiDau(const Tournament& tournament,
     if (!tournament_repository_.findById(tournament.getTournamentId(), target, error)) {
         return false;
     }
-    if (target.isFinished() || target.isRejected() || target.getStatus() != tournament.getStatus()) {
+    if (target.effectiveStatus()==TournamentStatus::FINISHED || target.effectiveStatus()==TournamentStatus::EXPIRED || target.isRejected() || target.getStatus() != tournament.getStatus()) {
         error = "Thông tin cập nhật giải đấu không hợp lệ"; return false;
     }
     const bool scheduleChanged = target.getRequestedFieldId() != tournament.getRequestedFieldId() ||
@@ -276,7 +279,7 @@ bool TournamentService::huyGiaiDau(const std::string& tournamentId,
                                   std::string& error) {
     Tournament target;
     if (!tournament_repository_.findById(tournamentId, target, error)) return false;
-    if (target.isFinished() || target.isRejected()) { error = "	Giải đấu đã đóng"; return false; }
+    if (target.effectiveStatus()==TournamentStatus::FINISHED || target.effectiveStatus()==TournamentStatus::EXPIRED || target.isRejected()) { error = "Giải đấu đã đóng"; return false; }
     target.cancel();
     return tournament_repository_.update(target, error);
 }
@@ -299,8 +302,19 @@ bool TournamentService::guiYeuCauTaoGiai(const Tournament& tournament,
         g.setTournamentId(buf);
     }
     g = Tournament(g.getTournamentId(), g.getRequesterUserId(), g.getName(), g.getRequestedFieldId(), g.getStartDate(), g.getEndDate(), g.getNote(), TournamentStatus::REQUESTED, g.getConfirmedBookingId(), g.getRequesterName(), g.getTimeSlot(), g.getRejectReason());
+    g.setPriceVnd(tournament.getPriceVnd());
     if (!tournament_repository_.save(g, error)) return false;
     outId = g.getTournamentId();
     return true;
 }
 
+
+bool TournamentService::withdraw(const std::string& id, const std::string& customer, std::string& error) {
+    Tournament t;
+    if (!tournament_repository_.findById(id,t,error)) return false;
+    if (customer.empty() || t.getRequesterUserId()!=customer || t.effectiveStatus()!=TournamentStatus::REQUESTED) {
+        error="Chỉ người gửi mới được rút yêu cầu đang chờ duyệt.";return false;
+    }
+    t.cancel();
+    return tournament_repository_.update(t,error);
+}

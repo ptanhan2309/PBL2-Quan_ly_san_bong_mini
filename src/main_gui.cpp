@@ -47,6 +47,8 @@ int main(int argc, char** argv) {
             return 1;
         }
 
+        Runtime::DataLock lock;
+        if (!lock.acquire(env,error)) {Runtime::fatal(error);return 1;}
         Application application;
         if (!application.init()) return 1;
         if (env.hasLegacyData) application.warnLegacyData();

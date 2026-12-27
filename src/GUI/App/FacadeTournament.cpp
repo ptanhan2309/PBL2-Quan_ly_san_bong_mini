@@ -52,10 +52,10 @@ GiaiDauInfo* Facade::getGiaiDau(const std::string& maGiai) {
     return nullptr;
 }
 
-KetQua Facade::duyetGiaiDau(const std::string& maGiai) {
+KetQua Facade::duyetGiaiDau(const std::string& maGiai,long long price) {
     if (!getGiaiDau(maGiai)) return {false, u8"Bạn không có quyền quản lý giải đấu hoặc sân bóng này."};
     std::string error;
-    if (!tournament_service_.duyetGiaiDau(maGiai, error)) return {false, error};
+    if (!tournament_service_.duyetGiaiDau(maGiai, error,price)) return {false, error};
     refreshCache();
     return {true, ""};
 }
@@ -88,7 +88,9 @@ KetQua Facade::suaGiaiDau(const GiaiDauInfo& giaiCapNhat) {
         return {false, u8"Giải đã đóng, không thể sửa."};
     }
     Tournament t = toTournament(giaiCapNhat, static_cast<TournamentStatus>(existing->trangThai));
-    t.setRequesterUserId(existing->sdtKhach);
+    auto* oldField=getSanBong(existing->maSan); auto* newField=getSanBong(giaiCapNhat.maSan);
+    if(!oldField||!newField||oldField->facilityId!=newField->facilityId) return {false,"Không chuyển giải sang cơ sở khác."};
+    t.setRequesterUserId(existing->requesterId); t.setPriceVnd(existing->giaThue);
     t.setRequesterName(existing->tenKhachDat);
     std::string error;
     if (!tournament_service_.suaGiaiDau(t, error)) return {false, error};

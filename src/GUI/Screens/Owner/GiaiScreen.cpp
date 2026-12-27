@@ -56,6 +56,7 @@ void GiaiScreen::onExit() {
 
 void GiaiScreen::reloadViewModel() {
     auto& facade = GUI::App::Facade::getInstance();
+    facade.refreshCache();
 
     // 1. Nạp danh sách giải đấu toàn bộ
     // LÝ DO CHỌN: LinkedList lưu trữ danh sách giải đấu cho phép chèn và xóa phần tử ở mọi vị trí với O(1)
@@ -201,7 +202,7 @@ void GiaiScreen::renderTabDanhSachGiai() {
                     Widgets::CanGiuaHang(24);
                     // Cột Thao tác: Sửa / Hủy
                     const auto& status = row.oDuLieu[6];
-                    if (status == u8"Đã hủy" || status == u8"Bị từ chối" || status == u8"Đã kết thúc") {
+                    if (status == u8"Đã hủy" || status == u8"Bị từ chối" || status == u8"Đã kết thúc" || status == u8"Hết hạn") {
                         ImGui::TextDisabled("--");
                         return;
                     }
@@ -276,6 +277,7 @@ void GiaiScreen::renderTabYeuCauChoDuyet() {
 
                 if (Widgets::NutChinh(btnApproveId.c_str(), ImVec2(160.0f, 32.0f))) {
                     maGiaiCanDuyet_ = g.maGiai;
+                    approvalPrice_=0;
                     Widgets::MoModalXacNhan(u8"Xác nhận phê duyệt giải đấu");
                 }
 

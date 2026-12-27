@@ -1,4 +1,8 @@
 ﻿#include "GUI/App/Facade.h"
+#include <filesystem>
+#include <chrono>
+#include <cctype>
+#include <algorithm>
 #include "GUI/Widgets/Toast.h"
 
 #include <algorithm>
@@ -168,7 +172,7 @@ KetQua Facade::suaSanBong(const std::string& maSan, const std::string& tenSan, i
     User* owner = Session::getInstance().getUser();
     if (!owner) return {false, u8"Vui lòng đăng nhập lại."};
 
-    VenueFieldRecord updated{maSan, owner->get_user_id(), tenSan, loaiSan, san->dangBaoTri ? 1 : 0, san->quyDinh, san->facilityId};
+    VenueFieldRecord updated{maSan, owner->get_user_id(), tenSan, loaiSan, san->fieldStatus, san->quyDinh, san->facilityId};
     std::string error;
     if (!field_service_.updateField(owner->get_user_id(), updated, error)) return {false, error};
     refreshCache();
@@ -228,7 +232,21 @@ KetQua Facade::uploadAnhSan(const std::string& maSan, const std::string& duongDa
         return {false, u8"Không tìm thấy sân bóng hoặc bạn không có quyền sửa sân này."};
     }
     std::map<std::string, std::string> updatedImages = mapAnhSan_;
-    updatedImages[maSan] = duongDanAnh;
+    std::string stored;
+    if(!duongDanAnh.empty()){
+        namespace fs=std::filesystem;
+        std::error_code ec;auto source=fs::u8path(duongDanAnh);
+        auto ext=source.extension().u8string();std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+        if(ext!=".png" && ext!=".jpg" && ext!=".jpeg")return {false,"Chỉ hỗ trợ ảnh PNG hoặc JPEG."};
+        const auto bytes=fs::file_size(source,ec);
+        if(ec||bytes==0||bytes>10*1024*1024)return {false,"Không đọc được ảnh hoặc ảnh trên 10 MB."};
+        fs::create_directories("assets/field_photos",ec);
+        if(ec)return {false,"Không tạo được thư mục ảnh sân."};
+        auto destination=fs::path("assets/field_photos")/(maSan+"-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+ext);
+        if(!fs::copy_file(source,destination,fs::copy_options::none,ec)||ec)return {false,"Không sao chép được ảnh sân."};
+        stored=destination.generic_u8string();
+    }
+    if(stored.empty())updatedImages.erase(maSan);else updatedImages[maSan]=stored;
     LinkedList<VenueFieldImageRecord> records;
     for (const auto& image : updatedImages) {
         records.push_back({image.first, image.second});
@@ -238,7 +256,7 @@ KetQua Facade::uploadAnhSan(const std::string& maSan, const std::string& duongDa
         return {false, error};
     }
     mapAnhSan_ = std::move(updatedImages);
-    san->hinhAnh = duongDanAnh;
+    san->hinhAnh = stored;
     return {true, ""};
 }
 
@@ -278,7 +296,7 @@ KetQua Facade::sinhKhungGioTuDong(const std::string& gioMo, const std::string& g
     return {true, ""};
 }
 
-int Facade::getGiaMaTran(const std::string& khungGioStr, int loaiSan) const {
+long long Facade::getGiaMaTran(const std::string& khungGioStr, int loaiSan) const {
     User* owner = Session::getInstance().getUser();
     if (!owner || !owner->canManageVenue()) return 0;
     std::string start, end; int duration = 0;
@@ -287,10 +305,10 @@ int Facade::getGiaMaTran(const std::string& khungGioStr, int loaiSan) const {
     const auto price = giaMaTranCache_.find(key);
     return price == giaMaTranCache_.end()
         ? 0
-        : static_cast<int>(price->second);
+        : price->second;
 }
 
-KetQua Facade::capNhatGiaMaTran(const std::string& khungGioStr, int loaiSan, int giaMoi, bool apDungTatCaCungLoai) {
+KetQua Facade::capNhatGiaMaTran(const std::string& khungGioStr, int loaiSan, long long giaMoi, bool apDungTatCaCungLoai) {
     std::string start, end;
     int duration = 0;
     if (!tachKhungGio(khungGioStr, start, end, duration)) return {false, u8"Khung giờ hoặc thời lượng không hợp lệ."};
@@ -319,15 +337,16 @@ std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinh
 
     LinkedList<VenueSlotRecord> baseSlots;
     if (!venue_service_.getFacilitySlots(getCoSoDangChon(), baseSlots, error, dur)) return maTran;
+    bool active=true; for(const auto& f:facilitiesCache_)if(f.facilityKey()==getCoSoDangChon())active=f.active;
     for (auto* fn = fields.get_head(); fn; fn = fn->next) {
         LinkedList<VenueSlotRecord> slots;
-        if (fn->data.status != 0) slots = baseSlots;
+        if (fn->data.status != 0 || !active) slots = baseSlots;
         else if (!venue_service_.getSlots(fn->data.fieldId, ngay, dur, slots, error, true)) continue;
         for (auto* sn = slots.get_head(); sn; sn = sn->next) {
             std::string slotKey = sn->data.startTime + " - " + sn->data.endTime;
             Widgets::SlotInfo info;
-            if (fn->data.status != 0) {
-                info.status = Widgets::SlotStatus::BaoTri;
+            if (fn->data.status != 0 || !active) {
+                info.status = active && fn->data.status==2?Widgets::SlotStatus::BaoTri:Widgets::SlotStatus::NgungHoatDong;
                 info.ghiChu = fn->data.rules;
             } else {
                 info.status = !sn->data.bookingId.empty() ? Widgets::SlotStatus::DaDat
@@ -340,7 +359,16 @@ std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinh
                         break;
                     }
                 }
-                info.giaTien = static_cast<int>(sn->data.priceVnd);
+                for(const auto& b:danhSachDonDat_)if(b.maDon==sn->data.bookingId){
+                    VenueBookingRecord v;v.date=b.ngay;v.startTime=b.gioBatDau;v.endTime=b.gioKetThuc;v.status=b.trangThai;
+                    auto status=BookingService::effectiveStatus(v);
+                    if(status=="COMPLETED")info.status=Widgets::SlotStatus::HoanThanh;
+                    else if(status=="AWAITING_COMPLETION")info.status=Widgets::SlotStatus::ChoHoanThanh;
+                    else if(status=="IN_PROGRESS")info.status=Widgets::SlotStatus::DangSuDung;
+                    else if(status=="NO_SHOW")info.status=Widgets::SlotStatus::KhongDen;
+                    info.tenKhachHang=b.tenKhachHang;info.sdt=b.sdt;break;
+                }
+                info.giaTien = sn->data.priceVnd;
                 info.ghiChu = sn->data.bookingId;
             }
             maTran[{fn->data.fieldId, slotKey}] = info;
@@ -350,3 +378,20 @@ std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> Facade::getTinh
 }
 
 }  // namespace GUI::App
+
+namespace GUI::App {
+KetQua Facade::savePriceBatch(const LinkedList<VenuePriceRecord>& changes) {
+    auto* user=Session::getInstance().getUser();
+    if(!user || !user->canManageVenue()) return {false,"Cần đăng nhập chủ sân."};
+    std::string error;
+    if(!venue_service_.setPrices(user->get_user_id(),getCoSoDangChon(),changes,error)) return {false,error};
+    refreshCache(); return {true,loiNapDuLieu_};
+}
+KetQua Facade::setTrangThaiSan(const std::string& id,int status) {
+    auto* user=Session::getInstance().getUser();
+    if(!user || !user->canManageVenue() || status<0 || status>2) return {false,"Thao tác không hợp lệ."};
+    std::string error;
+    if(!field_service_.setFieldStatus(user->get_user_id(),id,static_cast<FieldStatus>(status),error)) return {false,error};
+    refreshCache(); return {true,loiNapDuLieu_};
+}
+}

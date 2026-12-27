@@ -25,6 +25,9 @@ namespace GUI::Screens::Renter {
 namespace {
 
 std::string trangThaiHienThi(const std::string& status) {
+    if(status=="AWAITING_COMPLETION")return u8"Chờ hoàn thành";
+    if(status=="IN_PROGRESS")return u8"Đang sử dụng";
+    if(status=="NO_SHOW")return u8"Không đến";
     const auto normalized = Booking::textToStatus(status);
     if (normalized == BookingStatus::CONFIRMED) return u8"Đã xác nhận";
     if (normalized == BookingStatus::COMPLETED) return u8"Đã hoàn thành";
@@ -70,7 +73,7 @@ std::string layNgayHomNayStr() {
     return oss.str();
 }
 
-std::string dinhDangTien(int soTien) {
+std::string dinhDangTien(long long soTien) {
     return GUI::App::ViewFormat::nhomNghin(soTien) + u8" đ";
 }
 
@@ -113,12 +116,12 @@ void LichDatScreen::reloadViewModel() {
 
         if (locTrangThai_ == 1) {
             // Sắp tới: ngày >= hôm nay và chưa hủy
-            if (donNgayInt >= todayInt && don.trangThai != u8"Đã hủy" && don.trangThai != u8"Đã hoàn thành") {
+            if (donNgayInt >= todayInt && (don.trangThai == u8"Đã xác nhận" || don.trangThai==u8"Chờ xác nhận" || don.trangThai==u8"Đang sử dụng")) {
                 danhSachDonHienThi_.push_back(don);
             }
         } else if (locTrangThai_ == 2) {
             // Đã qua: ngày < hôm nay hoặc đã hoàn thành
-            if (don.trangThai != u8"Đã hủy" && (donNgayInt < todayInt || don.trangThai == u8"Đã hoàn thành")) {
+            if (don.trangThai != u8"Đã hủy" && (donNgayInt < todayInt || don.trangThai == u8"Đã hoàn thành" || don.trangThai==u8"Chờ hoàn thành" || don.trangThai==u8"Không đến")) {
                 danhSachDonHienThi_.push_back(don);
             }
         } else if (locTrangThai_ == 3) {

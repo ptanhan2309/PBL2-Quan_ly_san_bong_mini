@@ -18,7 +18,7 @@ bool VenueRepository::loadBookings(
         LinkedList<std::string> parts;
         tachTruong(node->data, parts);
         VenueBookingRecord booking;
-        if (parts.size() == 12) {
+        if (parts.size() == 12 || parts.size() == 13) {
             long long duration = 0;
             long long price = 0;
             if (!parseSo(*truongTai(parts, 9), duration) ||
@@ -38,6 +38,7 @@ bool VenueRepository::loadBookings(
             booking.durationMinutes = static_cast<int>(duration);
             booking.priceVnd = price;
             booking.status = *truongTai(parts, 11);
+            if (parts.size() == 13) booking.reason = *truongTai(parts, 12);
         } else if (parts.size() == 8 || parts.size() == 9) {
             booking.bookingId = *truongTai(parts, 0);
             booking.fieldId = *truongTai(parts, 1);
@@ -98,7 +99,7 @@ bool VenueRepository::saveBookings(
             FileManager::join(booking.endTime) + "|" +
             std::to_string(booking.durationMinutes) + "|" +
             std::to_string(booking.priceVnd) + "|" +
-            FileManager::join(booking.status)
+            FileManager::join(booking.status) + "|" + FileManager::join(booking.reason)
         );
     }
     if (!atomicWrite(file_manager_, "data/bookings.txt", lines, error)) {

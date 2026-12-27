@@ -27,7 +27,8 @@ public:
 
     bool loadAllTournaments(LinkedList<Tournament>& tournaments, std::string& error) const;
     bool getTournamentById(const std::string& tournamentId, Tournament& out, std::string& error) const;
-    bool duyetGiaiDau(const std::string& tournamentId, std::string& error);
+    bool duyetGiaiDau(const std::string& tournamentId, std::string& error, long long priceVnd = 0);
+    bool withdraw(const std::string& id, const std::string& customer, std::string& error);
     bool tuChoiGiaiDau(const std::string& tournamentId, const std::string& reason, std::string& error);
     bool taoGiaiDauThuCong(const Tournament& tournament, std::string& outId, std::string& error);
     bool suaGiaiDau(const Tournament& tournament, std::string& error);

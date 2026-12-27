@@ -43,6 +43,8 @@ public:
                         std::string& error) const;
     bool loadFields(LinkedList<VenueFieldRecord>& records,
                     std::string& error) const;
+    bool hasFieldReview(const std::string& fieldId, bool& found, std::string& error) const;
+    bool loadUsedFieldIds(LinkedList<std::string>& ids, std::string& error) const;
     bool saveFields(const LinkedList<VenueFieldRecord>& records,
                     std::string& error) const;
     bool loadPrices(LinkedList<VenuePriceRecord>& records,

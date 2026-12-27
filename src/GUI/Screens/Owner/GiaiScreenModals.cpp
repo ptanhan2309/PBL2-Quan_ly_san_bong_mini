@@ -16,6 +16,7 @@
 #include "GUI/Widgets/FormValidator.h"
 #include "GUI/Widgets/InputFields.h"
 #include "GUI/Widgets/Modal.h"
+#include "GUI/Widgets/Layout.h"
 #include "GUI/Widgets/Toast.h"
 #include "GUI/App/ViewFormat.h"
 #include "GiaiScreenHelpers.h"
@@ -25,26 +26,19 @@ namespace GUI::Screens::Owner {
 using namespace GUI::App::ViewFormat;
 using namespace detail;
 
-void GiaiScreen::renderModalXacNhanDuyet() {
-    std::string noiDung = u8"Bạn có chắc chắn muốn phê duyệt giải đấu mã " + maGiaiCanDuyet_ +
-                          u8"Hệ thống sẽ kiểm tra trùng lịch sân bóng trước khi xác nhận.";
-
-    Widgets::ModalXacNhan(
-        u8"Xác nhận phê duyệt giải đấu",
-        noiDung.c_str(),
-        [this]() {
-            // Khi duyệt gọi Facade kiểm tra trùng lịch sân bóng
-            auto kq = GUI::App::Facade::getInstance().duyetGiaiDau(maGiaiCanDuyet_);
-            if (kq.ok) {
-                reloadViewModel();
-            } else {
-                Widgets::ToastLoi(kq.loi);
-            }
-        },
-        u8"Phê duyệt",
-        u8"Đóng",
-        false
-    );
+void GiaiScreen::renderModalXacNhanDuyet(){
+    if(Widgets::BeginModal(u8"Xác nhận phê duyệt giải đấu",480)){
+        ImGui::TextWrapped(u8"Xác nhận giá thuê tổng cộng cho giải %s.",maGiaiCanDuyet_.c_str());
+        Widgets::InputInt(u8"Giá thuê (VNĐ)","##approval_price",approvalPrice_,nullptr,100000,500000);
+        ImGui::BeginDisabled(approvalPrice_<=0);
+        if(Widgets::NutChinh(u8"Phê duyệt")){
+            auto result=GUI::App::Facade::getInstance().duyetGiaiDau(maGiaiCanDuyet_,approvalPrice_);
+            if(result.ok){reloadViewModel();ImGui::CloseCurrentPopup();}else Widgets::ToastLoi(result.loi);
+        }
+        ImGui::EndDisabled();Widgets::CungHangNeuVua(100);
+        if(Widgets::NutPhu(u8"Đóng"))ImGui::CloseCurrentPopup();
+        Widgets::EndModal();
+    }
 }
 
 void GiaiScreen::renderModalTuChoi() {

@@ -16,7 +16,7 @@ IMGUI_SOURCES := $(wildcard third_party/imgui/*.cpp) \
 ifeq ($(OS),Windows_NT)
     GUI_TARGET := $(GUI_TARGET).exe
     GLFW_INCLUDE := -Ithird_party/glfw/include
-    GLFW_LIB := -Lthird_party/glfw/lib -lglfw3 -lopengl32 -lgdi32 -luser32 -static-libgcc -static-libstdc++
+    GLFW_LIB := -Lthird_party/glfw/lib -lglfw3 -lopengl32 -lgdi32 -luser32 -lcomdlg32 -static-libgcc -static-libstdc++
     EXE_EXT := .exe
 else
     GLFW_INCLUDE := -Ithird_party/glfw/include
@@ -153,6 +153,8 @@ test-runtime: | $(BUILD_DIR)
 	./$(BUILD_DIR)/test_runtime_environment$(EXE_EXT)
 
 test:
+	$(MAKE) test-final-regression
+	$(MAKE) test-ui-layout
 	$(MAKE) test-multi-facility
 	$(MAKE) test-runtime
 	$(MAKE) test-core
@@ -192,3 +194,8 @@ test-ui-layout: | $(BUILD_DIR)
 test-multi-facility: $(BUILD_DIR)/biz_sources.rsp
 	$(CXX) $(CXXFLAGS) tests/test_multi_facility.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_multi_facility$(EXE_EXT)
 	$(call run_test,test_multi_facility)
+
+.PHONY: test-final-regression
+test-final-regression: $(BUILD_DIR)/biz_sources.rsp
+	$(CXX) $(CXXFLAGS) tests/test_final_regression.cpp @$(BUILD_DIR)/biz_sources.rsp -o $(BUILD_DIR)/test_final_regression$(EXE_EXT)
+	$(call run_test,test_final_regression)

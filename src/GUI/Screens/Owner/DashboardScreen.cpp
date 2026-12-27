@@ -157,7 +157,7 @@ void DashboardScreen::renderStatCards() {
     veTheKPI(
         "kpi_doanh_thu",
         "",
-        u8"Doanh thu tháng này",
+        u8"Doanh thu ca hoàn thành",
         dtStr.c_str(),
         u8"Giá trị đơn hoàn thành",
         GUI::Theme::Colors::Primary

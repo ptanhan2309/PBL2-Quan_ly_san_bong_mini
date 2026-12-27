@@ -104,10 +104,10 @@ void Facade::refreshCache() {
                 return f.facilityKey() == n->data.facilityId && f.ownerId == n->data.ownerUserId;
             });
             danhSachSan_.push_back({n->data.fieldId, n->data.ownerUserId, n->data.name,
-                                    n->data.size, static_cast<int>(n->data.hourlyRateVnd),
+                                    n->data.size, n->data.hourlyRateVnd,
                                     n->data.underMaintenance, n->data.rules, getAnhSan(n->data.fieldId),
                                     n->data.facilityId, it == facilitiesCache_.end() ? n->data.facilityId : it->name,
-                                    it != facilitiesCache_.end() && it->active});
+                                    it != facilitiesCache_.end() && it->active,n->data.status});
         }
     } else {
         report(u8"Không thể nạp danh sách sân: " + err);
@@ -159,7 +159,11 @@ void Facade::refreshCache() {
     if (!tournament_service_.loadAllTournaments(tourList, err)) {
         report(u8"Không thể nạp danh sách giải đấu: " + err);
     }
-    for (auto* n = tourList.get_head(); n; n = n->next) danhSachGiaiDau_.push_back(toGiaiDauInfo(n->data));
+    for (auto* n = tourList.get_head(); n; n = n->next) {
+        auto g=toGiaiDauInfo(n->data);
+        for (const auto& kh:danhSachKhachHang_) if(kh.id==g.requesterId) {g.sdtKhach=kh.sdt;break;}
+        danhSachGiaiDau_.push_back(g);
+    }
     hangDoiChoDuyet_ = TournamentService::taoHangDoiChoDuyet(tourList);
 }
 KetQua Facade::loadData() {

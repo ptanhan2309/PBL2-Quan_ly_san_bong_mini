@@ -20,6 +20,16 @@ bool resolve(const std::filesystem::path& exe, Environment& env, std::string& er
 bool prepare(const Environment& env, std::string& error);
 
 // Nhật ký chỉ ghi thông tin chẩn đoán, không chép nội dung các file dữ liệu.
+class DataLock {
+    void* handle_ = nullptr;
+    int fd_ = -1;
+public:
+    DataLock() = default;
+    DataLock(const DataLock&) = delete;
+    DataLock& operator=(const DataLock&) = delete;
+    ~DataLock();
+    bool acquire(const Environment& env, std::string& error);
+};
 void configureLog(const Environment& env);
 void log(const char* level, const std::string& message) noexcept;
 std::filesystem::path logPath();

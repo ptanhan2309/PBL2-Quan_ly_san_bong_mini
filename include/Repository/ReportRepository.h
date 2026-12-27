@@ -3,6 +3,7 @@
 #include <string>
 
 #include "Core/LinkedList.h"
+#include "Tournament/Tournament.h"
 
 struct ReportFieldRecord {
     std::string fieldId;
@@ -13,6 +14,7 @@ struct ReportFieldRecord {
     bool underMaintenance = false;
     std::string rules;
     std::string facilityId{};
+    int status = 0;
 };
 
 struct ReportBookingRecord {
@@ -30,6 +32,7 @@ struct ReportBookingRecord {
     std::string status;
     std::string ownerUserId;
     std::string facilityId{};
+    std::string reason{};
 };
 
 class VenueRepository;
@@ -49,6 +52,7 @@ public:
                     std::string& error) const;
     bool loadBookings(LinkedList<ReportBookingRecord>& bookings,
                       std::string& error) const;
+    bool loadTournaments(LinkedList<Tournament>& tournaments, std::string& error) const;
     bool saveBookings(const LinkedList<ReportBookingRecord>& bookings,
                       std::string& error) const;
 };

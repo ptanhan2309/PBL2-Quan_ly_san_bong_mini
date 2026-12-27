@@ -24,6 +24,7 @@ struct VenueBookingRequest {
     std::string date;
     std::string startTime;
     int durationMinutes = 60;
+    long long expectedPriceVnd = -1; // -1: yêu cầu cũ không có báo giá
 };
 
 // LÝ DO CHỌN: VenueService gom các quy tắc tra cứu, phân quyền và đặt ca ở
@@ -57,6 +58,8 @@ public:
     bool getSlots(const std::string& fieldId, const std::string& date,
                   int durationMinutes, LinkedList<VenueSlotRecord>& slots,
                   std::string& error, bool allowPastDate = false) const;
+    bool setPrices(const std::string& owner, const std::string& facility,
+                   const LinkedList<VenuePriceRecord>& changes, std::string& error) const;
     bool setFieldPrice(const std::string& requesterOwnerId, int fieldSize,
                        int durationMinutes, const std::string& startTime,
                        long long priceVnd, std::string& error,

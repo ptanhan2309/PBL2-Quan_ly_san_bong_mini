@@ -59,9 +59,10 @@ bool VenueService::updateFacilityHours(
     };
     for (auto* n = bookings.get_head(); n; n = n->next) {
         const auto& b = n->data;
-        if (belongs(b.fieldId) && !VenueRules::isCancelled(b.status) &&
+        if (belongs(b.fieldId) && Booking::textToStatus(b.status)!=BookingStatus::NO_SHOW && !VenueRules::isCancelled(b.status) &&
             Booking::textToStatus(b.status) != BookingStatus::COMPLETED && !DateTime::isPastDate(b.date) &&
             (b.startTime < openTime || b.endTime > closeTime ||
+             (AvailabilityService::minutes(b.startTime) - AvailabilityService::minutes(openTime)) % 30 != 0 ||
              (b.durationMinutes == 60 && !allows60Minutes) || (b.durationMinutes == 90 && !allows90Minutes))) {
             error = "Giờ mới xung đột với lượt đặt chưa hoàn thành."; return false;
         }
@@ -75,9 +76,24 @@ bool VenueService::updateFacilityHours(
             error = "Giờ mới xung đột với giải đấu đã duyệt."; return false;
         }
     }
-    if (!repository_.updateFacilityHours(target, openTime, closeTime, allows60Minutes, allows90Minutes, error))
-        return false;
-    return repository_.seedIfNeeded(error);
+    auto* facility = facilities.findIf([&](const auto& f){return f.facilityKey()==target;});
+    facility->openTime=openTime; facility->closeTime=closeTime;
+    facility->allows60Minutes=allows60Minutes; facility->allows90Minutes=allows90Minutes;
+    LinkedList<VenuePriceRecord> prices;
+    if (!repository_.loadPrices(prices,error)) return false;
+    for (int size : {5,7,11}) for (int duration : {60,90}) {
+        for (int start=AvailabilityService::minutes(openTime);
+             start+duration<=AvailabilityService::minutes(closeTime);start+=30) {
+            auto time=DateTime::formatMinutes(start);
+            long long amount=0;
+            if (VenueRules::findPrice(prices,target,size,duration,time,amount)) continue;
+            const auto* base=prices.findIf([&](const auto& p){return p.facilityKey()==target &&
+                p.fieldSize==size && p.durationMinutes==duration;});
+            amount=base?base->priceVnd:static_cast<long long>(size)*40000*duration/60;
+            prices.push_back({requesterOwnerId,size,duration,time,amount,target});
+        }
+    }
+    return repository_.commitFacilityCreation(facilities,fields,prices,error);
 }
 bool VenueService::createField(
     const std::string& requesterOwnerId,
@@ -111,9 +127,12 @@ bool VenueService::createField(
         error = "Không tìm thấy chủ sân.";
         return false;
     }
+    LinkedList<std::string> used; if (!repository_.loadUsedFieldIds(used,error)) return false;
+    if (used.findIf([&](const auto& id){return id==field.fieldId;})) {error="Mã sân đã từng được cấp.";return false;}
     fields.push_back(field);
-    return repository_.saveFields(fields, error) &&
-           repository_.seedIfNeeded(error);
+    LinkedList<VenuePriceRecord> prices;
+    if(!repository_.loadPrices(prices,error))return false;
+    return repository_.commitFacilityCreation(facilities,fields,prices,error);
 }
 bool VenueService::updateField(
     const std::string& requesterOwnerId,
@@ -137,20 +156,20 @@ bool VenueService::updateField(
             error = "Thông tin sân không hợp lệ.";
             return false;
         }
-        if (current->status == 0 && field.status != 0) {
+        if ((current->status == 0 && field.status != 0) || current->size != field.size) {
             LinkedList<VenueBookingRecord> bookings;
             LinkedList<Tournament> tournaments;
             if (!repository_.loadBookings(bookings, error) || !repository_.loadTournaments(tournaments, error)) return false;
             for (auto* n = bookings.get_head(); n; n = n->next) {
                 const auto& b = n->data;
-                if (b.fieldId == field.fieldId && !VenueRules::isCancelled(b.status) &&
+                if (b.fieldId == field.fieldId && Booking::textToStatus(b.status)!=BookingStatus::NO_SHOW && !VenueRules::isCancelled(b.status) &&
                     Booking::textToStatus(b.status) != BookingStatus::COMPLETED &&
-                    !DateTime::isPastDate(b.date)) { error = "Field has active bookings"; return false; }
+                    !DateTime::isPastDate(b.date)) { error = "Sân còn lượt đặt chưa hoàn thành."; return false; }
             }
             for (auto* n = tournaments.get_head(); n; n = n->next) {
                 const auto& t = n->data;
                 if (t.getRequestedFieldId() == field.fieldId && t.isApproved() &&
-                    !DateTime::isPastDate(t.getEndDate())) { error = "Field has active tournaments"; return false; }
+                    !DateTime::isPastDate(t.getEndDate())) { error = "Sân còn giải đấu đã duyệt."; return false; }
             }
         }
         if (!field.facilityId.empty() && field.facilityKey() != current->facilityKey()) {
@@ -159,8 +178,7 @@ bool VenueService::updateField(
         const auto originalFacility = current->facilityKey();
         *current = field;
         current->facilityId = originalFacility;
-        return repository_.saveFields(fields, error) &&
-               repository_.seedIfNeeded(error);
+        return repository_.saveFields(fields, error);
     }
     error = "Không tìm thấy sân cần cập nhật.";
     return false;
@@ -199,8 +217,11 @@ bool VenueService::deleteField(
     LinkedList<Tournament> tournaments;
     if (!repository_.loadTournaments(tournaments, error)) return false;
     for (auto* n = tournaments.get_head(); n; n = n->next) {
-        if (n->data.getRequestedFieldId() == fieldId) { error = "Field is referenced by a tournament"; return false; }
+        if (n->data.getRequestedFieldId() == fieldId) { error = "Sân đã có lịch sử giải đấu; hãy ngừng hoạt động."; return false; }
     }
+    bool hasReview = false;
+    if (!repository_.hasFieldReview(fieldId, hasReview, error)) return false;
+    if (hasReview) { error = "Sân đã có lịch sử đánh giá; hãy ngừng hoạt động."; return false; }
     fields.removeIf([&fieldId](const VenueFieldRecord& field) {
         return field.fieldId == fieldId;
     });
@@ -209,7 +230,7 @@ bool VenueService::deleteField(
 
 // LÝ DO CHỌN: sinh mã sân trên toàn hệ thống; mã không phụ thuộc tên cơ sở.
 namespace {
-bool appendFacilityFields(LinkedList<VenueFieldRecord>& fields,
+bool appendFacilityFields(const VenueRepository& repo, LinkedList<VenueFieldRecord>& fields,
                           const VenueFacilityRecord& facility, int size, int count,
                           const std::string& rules, LinkedList<std::string>& ids,
                           std::string& error) {
@@ -217,6 +238,8 @@ bool appendFacilityFields(LinkedList<VenueFieldRecord>& fields,
         error = "Số lượng mỗi loại sân phải từ 0 đến 100."; return false;
     }
     IdGenerator gen("S" + std::to_string(size) + "-", 2);
+    LinkedList<std::string> used; if (!repo.loadUsedFieldIds(used,error)) return false;
+    for (auto* n=used.get_head();n;n=n->next) gen.observe(n->data);
     for (auto* n = fields.get_head(); n; n = n->next) gen.observe(n->data.fieldId);
     for (int i = 0; i < count; ++i) {
         const auto id = gen.next();
@@ -268,7 +291,7 @@ bool VenueService::createFacility(const std::string& owner, VenueFacilityRecord 
     LinkedList<std::string> ids;
     const int sizes[] = {5, 7, 11};
     for (int i = 0; i < 3; ++i) {
-        if (!appendFacilityFields(fields, facility, sizes[i], counts[i], rules, ids, error)) return false;
+        if (!appendFacilityFields(repository_, fields, facility, sizes[i], counts[i], rules, ids, error)) return false;
         // LÝ DO CHỌN: giá cơ sở được khai báo ngay cả cho loại sân thêm sau này.
         for (int duration : {60, 90})
             for (int start = opening; start + duration <= closing; start += 30)
@@ -293,7 +316,7 @@ bool VenueService::addFields(const std::string& owner, const std::string& facili
     });
     if (!f || count <= 0) { error = "Cơ sở không hoạt động, không thuộc quyền quản lý hoặc số sân không hợp lệ."; return false; }
     LinkedList<std::string> ids;
-    if (!appendFacilityFields(fields, *f, size, count, rules, ids, error)) return false;
+    if (!appendFacilityFields(repository_, fields, *f, size, count, rules, ids, error)) return false;
     if (!repository_.saveFields(fields, error)) return false;
     outFields = std::move(ids);
     return true;
@@ -319,17 +342,22 @@ bool VenueService::setFacilityActive(const std::string& owner, const std::string
             }) != nullptr;
         };
         for (auto* n = bookings.get_head(); n; n = n->next)
-            if (belongs(n->data.fieldId) && !VenueRules::isCancelled(n->data.status) &&
+            if (belongs(n->data.fieldId) && Booking::textToStatus(n->data.status)!=BookingStatus::NO_SHOW && !VenueRules::isCancelled(n->data.status) &&
                 Booking::textToStatus(n->data.status) != BookingStatus::COMPLETED &&
                 !DateTime::isPastDate(n->data.date)) {
                 error = "Cơ sở còn lượt đặt chưa hoàn thành. Hãy xử lý lịch trước."; return false;
             }
         for (auto* n = tournaments.get_head(); n; n = n->next)
-            if (belongs(n->data.getRequestedFieldId()) && n->data.isApproved() &&
+            if (belongs(n->data.getRequestedFieldId()) && (n->data.isApproved() || n->data.effectiveStatus()==TournamentStatus::REQUESTED) &&
                 !DateTime::isPastDate(n->data.getEndDate())) {
-                error = "Cơ sở còn giải đấu đã duyệt."; return false;
+                error = "Cơ sở còn giải đấu chưa xử lý."; return false;
             }
     }
     facility->active = active;
     return repository_.saveFacilities(facilities, error);
+}
+
+bool VenueService::setPrices(const std::string& owner, const std::string& facility,
+                            const LinkedList<VenuePriceRecord>& changes, std::string& error) const {
+    return pricing_service_.setPrices(owner,facility,changes,error);
 }

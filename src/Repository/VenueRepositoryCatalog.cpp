@@ -146,6 +146,15 @@ bool VenueRepository::loadFields(
     }
     return true;
 }
+bool VenueRepository::loadUsedFieldIds(LinkedList<std::string>& ids, std::string& error) const {
+    auto status = file_manager_.readAllLinesWithStatus("data/field_ids.txt",ids,error);
+    if (status == FileReadStatus::Error) return false;
+    LinkedList<VenueFieldRecord> fields;
+    if (!loadFields(fields,error)) return false;
+    for (auto* n=fields.get_head();n;n=n->next)
+        if (!ids.findIf([&](const auto& id){return id==n->data.fieldId;})) ids.push_back(n->data.fieldId);
+    return true;
+}
 bool VenueRepository::saveFields(
     const LinkedList<VenueFieldRecord>& records,
     std::string& error
@@ -162,6 +171,12 @@ bool VenueRepository::saveFields(
             FileManager::join(field.rules) + "|" + FileManager::join(field.facilityKey())
         );
     }
+    LinkedList<std::string> ids;
+    if (!loadUsedFieldIds(ids,error)) return false;
+    // LÝ DO CHỌN: giữ vĩnh viễn mã đã cấp; giao dịch thất bại có thể tạo khoảng trống nhưng không tái dùng mã.
+    for (auto* n=records.get_head();n;n=n->next)
+        if (!ids.findIf([&](const auto& id){return id==n->data.fieldId;})) ids.push_back(n->data.fieldId);
+    if (!file_manager_.writeAllLines("data/field_ids.txt",ids,error)) return false;
     return atomicWrite(file_manager_, "data/fields.txt", lines, error);
 }
 bool VenueRepository::loadPrices(
@@ -268,4 +283,17 @@ bool VenueRepository::saveFieldImages(
                         FileManager::join(node->data.path));
     }
     return file_manager_.writeAllLines("data/field_images.txt", lines, error);
+}
+
+bool VenueRepository::hasFieldReview(const std::string& fieldId, bool& found, std::string& error) const {
+    found = false;
+    LinkedList<std::string> lines;
+    if (!file_manager_.readAllLines("data/reviews.txt", lines, error)) return false;
+    for (auto* n=lines.get_head(); n; n=n->next) {
+        LinkedList<std::string> fields;
+        tachTruong(n->data, fields);
+        const auto* id=truongTai(fields,3);
+        if (id && *id==fieldId) { found=true; break; }
+    }
+    return true;
 }

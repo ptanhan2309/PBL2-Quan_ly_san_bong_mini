@@ -4,7 +4,7 @@
 #include "Core/LinkedList.h"
 #include "Booking/BookingDetail.h"
 
-enum class BookingStatus { PENDING, CONFIRMED, COMPLETED, CANCELLED };
+enum class BookingStatus { PENDING, CONFIRMED, COMPLETED, CANCELLED, NO_SHOW };
 
 // LÝ DO CHỌN: LinkedList quản lý danh sách chi tiết các ca (BookingDetail) trong cùng đơn đặt;
 // Booking là Aggregate Root đóng gói trọn vẹn nghiệp vụ chuyển đổi trạng thái và liên kết Persistence Record.

@@ -152,3 +152,17 @@ bool Tournament::isFinished() const {
     return status_ == TournamentStatus::FINISHED;
 }
 
+
+TournamentStatus Tournament::effectiveStatus() const {
+    const auto first = DateTime::toIsoDate(start_date_), last = DateTime::toIsoDate(end_date_);
+    if (first.empty() || last.empty() || time_slot_.size()!=13) return status_;
+    const auto today=DateTime::today(), now=DateTime::nowTime();
+    const auto start=time_slot_.substr(0,5), end=time_slot_.substr(8,5);
+    if (status_==TournamentStatus::REQUESTED && (first<today || (first==today && start<=now)))
+        return TournamentStatus::EXPIRED;
+    if (status_==TournamentStatus::CONFIRMED || status_==TournamentStatus::IN_PROGRESS) {
+        if (last<today || (last==today && end<=now)) return TournamentStatus::FINISHED;
+        if (first<today || (first==today && start<=now)) return TournamentStatus::IN_PROGRESS;
+    }
+    return status_;
+}

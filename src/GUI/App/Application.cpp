@@ -1,9 +1,21 @@
 ﻿#include "GUI/App/Application.h"
+#include <algorithm>
 
 #include <filesystem>
+#include <fstream>
+#include <unordered_map>
+#include <vector>
+#include "GUI/Widgets/FieldPhoto.h"
 #include <iostream>
 #include <memory>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#endif
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <backends/imgui_impl_glfw.h>
@@ -29,6 +41,47 @@ namespace {
 
 namespace Runtime = GUI::App::Runtime;
 
+// LÝ DO CHỌN: cache texture theo đường dẫn bất biến; chỉ đọc ảnh lần đầu hiển thị.
+std::unordered_map<std::string,Widgets::FieldPhotoTexture> photos;
+Widgets::FieldPhotoTexture loadPhoto(const std::string& path){
+    auto it=photos.find(path);if(it!=photos.end())return it->second;
+    Widgets::FieldPhotoTexture result;
+#if HAS_STB_IMAGE
+    std::error_code ec;
+    const auto file=std::filesystem::u8path(path);
+    auto size=std::filesystem::file_size(file,ec);
+    if(!ec&&size>0&&size<=10*1024*1024){
+        std::ifstream in(file,std::ios::binary);
+        std::vector<unsigned char> bytes(static_cast<size_t>(size));
+        if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(size))){
+            int w=0,h=0,c=0;
+            if(stbi_info_from_memory(bytes.data(),static_cast<int>(size),&w,&h,&c)&&w>0&&h>0&&w<=4096&&h<=4096){
+                auto* pixels=stbi_load_from_memory(bytes.data(),static_cast<int>(size),&w,&h,&c,4);
+                if(pixels){
+                    GLuint tex=0,previous=0;GLint binding=0;glGetIntegerv(GL_TEXTURE_BINDING_2D,&binding);previous=static_cast<GLuint>(binding);
+                    glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
+                    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+                    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+                    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+                    glBindTexture(GL_TEXTURE_2D,previous);
+                    stbi_image_free(pixels);result={static_cast<ImTextureID>(tex),w,h};
+                }
+            }
+        }
+    }
+#endif
+    if(!result.id)Runtime::log("WARN",u8"Không thể đọc ảnh sân; dùng minh họa dự phòng.");
+    photos[path]=result;return result;
+}
+#ifdef _WIN32
+std::string pickPhoto(){
+    wchar_t file[4096]={};
+    OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.lpstrFile=file;ofn.nMaxFile=4096;
+    ofn.lpstrFilter=L"Anh PNG/JPEG\0*.png;*.jpg;*.jpeg\0\0";ofn.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(GetOpenFileNameW(&ofn))return std::filesystem::path(file).u8string();
+    return {};
+}
+#endif
 void glfwErrorCallback(int error, const char* description) {
     Runtime::log("ERROR", u8"Lỗi GLFW " + std::to_string(error) + ": " + (description ? description : ""));
 }
@@ -78,14 +131,21 @@ bool Application::init() {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
 
-    window_ = glfwCreateWindow(1320, 800, u8"Quản lý sân bóng mini", nullptr, nullptr);
+    // Giữ cửa sổ trong vùng làm việc của màn hình; GLFW theo dõi DPI màn hình.
+    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+    int workX=0, workY=0, workWidth=1320, workHeight=800;
+    if (auto* monitor=glfwGetPrimaryMonitor())
+        glfwGetMonitorWorkarea(monitor, &workX, &workY, &workWidth, &workHeight);
+    if (workWidth <= 0 || workHeight <= 0) { workWidth=1320; workHeight=800; }
+    window_ = glfwCreateWindow(std::min(1320, workWidth), std::min(800, workHeight),
+                              u8"Quản lý sân bóng mini", nullptr, nullptr);
     if (window_ == nullptr) {
         Runtime::fatal(u8"Không thể tạo cửa sổ GLFW.");
         return false;
     }
 
     // LÝ DO CHỌN: Giới hạn kích thước tối thiểu để bố cục màn hình không bị chồng lấn khi resize.
-    glfwSetWindowSizeLimits(window_, 1024, 680, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    glfwSetWindowSizeLimits(window_, std::min(1024, workWidth), std::min(680, workHeight), GLFW_DONT_CARE, GLFW_DONT_CARE);
 
     setWindowIcon(window_);
     glfwMakeContextCurrent(window_);
@@ -127,6 +187,10 @@ bool Application::init() {
     GUI::App::ScreenManager::getInstance().replace(
         std::make_unique<GUI::Screens::Auth::AuthScreen>());
 
+    Widgets::fieldPhotoLoader=loadPhoto;
+#ifdef _WIN32
+    Widgets::fieldPhotoPicker=pickPhoto;
+#endif
     initialized_ = true;
     return true;
 }
@@ -184,6 +248,9 @@ bool Application::run() {
 void Application::shutdown() {
     // Dọn đúng phần đã khởi tạo, kể cả khi init thất bại nửa chừng.
     Widgets::SetErrorLogHandler({});
+    Widgets::fieldPhotoLoader={};Widgets::fieldPhotoPicker={};
+    for(const auto& entry:photos)if(entry.second.id){GLuint id=static_cast<GLuint>(entry.second.id);glDeleteTextures(1,&id);}
+    photos.clear();
     if (glBackendReady_) ImGui_ImplOpenGL3_Shutdown();
     if (glfwBackendReady_) ImGui_ImplGlfw_Shutdown();
     if (imguiReady_) ImGui::DestroyContext();
