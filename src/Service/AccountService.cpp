@@ -64,11 +64,11 @@ std::shared_ptr<User> AccountService::authenticate(const std::string& phone,
             if (account->verifyPassword(password)) {
                 return account;
             }
-            error = "Mat khau khong dung";
+            error = u8"Mật khẩu không chính xác.";
             return nullptr;
         }
     }
-    error = "Khong tim thay tai khoan";
+    error = u8"Không tìm thấy tài khoản.";
     return nullptr;
 }
 
@@ -89,7 +89,7 @@ bool AccountService::resetPassword(const std::string& phone,
             return false;
         }
     }
-    error = "Khong tim thay tai khoan";
+    error = u8"Không tìm thấy tài khoản.";
     return false;
 }
 
@@ -156,22 +156,22 @@ bool AccountService::registerOwner(const std::string& name, const std::string& p
 bool AccountService::registerUser(const std::shared_ptr<User>& user,
                                   std::string& error) {
     if (!user) {
-        error = "Thong tin tai khoan khong hop le";
+        error = "Thông tin tài khoản không hợp lệ";
         return false;
     }
     if (!kiemTraMatKhauHopLe(user->get_password(), error)) return false;
     for (auto* node = accounts_.get_head(); node; node = node->next) {
         const auto& existing = node->data;
         if (existing && existing->get_phone_number() == user->get_phone_number()) {
-            error = "So dien thoai da duoc su dung";
+            error = "Số điện thoại đã được sử dụng";
             return false;
         }
         if (existing && existing->get_user_id() == user->get_user_id()) {
-            error = "Ma nguoi dung da ton tai";
+            error = "Mã người dùng đã tồn tại";
             return false;
         }
         if (existing && existing->get_user_name() == user->get_user_name()) {
-            error = "Ten dang nhap da duoc su dung";
+            error = "Tên đăng nhập đã được sử dụng";
             return false;
         }
     }
@@ -190,7 +190,7 @@ bool AccountService::updateUser(const std::string& oldPhone,
         for (auto* node = accounts_.get_head(); node; node = node->next) {
             const auto& existing = node->data;
             if (existing && existing->get_phone_number() == newPhone) {
-                error = "So dien thoai moi da duoc su dung";
+                error = "Số điện thoại mới đã được sử dụng";
                 return false;
             }
         }
@@ -211,7 +211,7 @@ bool AccountService::updateUser(const std::string& oldPhone,
             return false;
         }
     }
-    error = "Khong tim thay tai khoan de cap nhat";
+    error = "Không tìm thấy tài khoản để cập nhật";
     return false;
 }
 

@@ -154,7 +154,7 @@ bool TournamentService::checkOverlap(const Tournament& tournament,
 
             const std::string exStartIso = DateTime::toIsoDate(existing.getStartDate());
             const std::string exEndIso   = DateTime::toIsoDate(existing.getEndDate());
-            if (exStartIso.empty() || exEndIso.empty() || exStartIso > exEndIso) { error = "Invalid stored tournament dates"; return false; }
+            if (exStartIso.empty() || exEndIso.empty() || exStartIso > exEndIso) { error = "Ngày tổ chức giải đấu đã lưu không hợp lệ"; return false; }
 
             bool dateOverlap = (DateTime::compareDate(startDateIso, exEndIso) <= 0 &&
                                 DateTime::compareDate(endDateIso, exStartIso) >= 0);
@@ -221,7 +221,7 @@ bool TournamentService::tuChoiGiaiDau(const std::string& tournamentId,
     if (!tournament_repository_.findById(tournamentId, target, error)) {
         return false;
     }
-    if (!target.isPending()) { error = "Only pending tournaments may be rejected"; return false; }
+    if (!target.isPending()) { error = "Chỉ có thể từ chối giải đấu đang chờ duyệt"; return false; }
     target.reject(reason.empty() ? u8"Trùng lịch sân hoặc quy mô không phù hợp." : reason);
     return tournament_repository_.update(target, error);
 }
@@ -256,7 +256,7 @@ bool TournamentService::suaGiaiDau(const Tournament& tournament,
         return false;
     }
     if (target.isFinished() || target.isRejected() || target.getStatus() != tournament.getStatus()) {
-        error = "Invalid tournament modification"; return false;
+        error = "Thông tin cập nhật giải đấu không hợp lệ"; return false;
     }
     const bool scheduleChanged = target.getRequestedFieldId() != tournament.getRequestedFieldId() ||
         DateTime::toIsoDate(target.getStartDate()) != DateTime::toIsoDate(tournament.getStartDate()) ||
@@ -276,7 +276,7 @@ bool TournamentService::huyGiaiDau(const std::string& tournamentId,
                                   std::string& error) {
     Tournament target;
     if (!tournament_repository_.findById(tournamentId, target, error)) return false;
-    if (target.isFinished() || target.isRejected()) { error = "Tournament is already closed"; return false; }
+    if (target.isFinished() || target.isRejected()) { error = "	Giải đấu đã đóng"; return false; }
     target.cancel();
     return tournament_repository_.update(target, error);
 }

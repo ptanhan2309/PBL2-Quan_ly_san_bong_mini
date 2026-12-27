@@ -28,20 +28,20 @@ inline bool collectDay(const LinkedList<VenueBookingRecord>& bookings,
         const auto& b = n->data;
         if (b.fieldId != field || Booking::textToStatus(b.status) == BookingStatus::CANCELLED) continue;
         auto date = DateTime::toIsoDate(b.date);
-        if (date.empty()) { error = "Invalid booking date"; return false; }
+        if (date.empty()) { error = "Ngày đặt sân không hợp lệ"; return false; }
         if (date != day) continue;
         int s = minutes(b.startTime), e = minutes(b.endTime);
-        if (s < 0 || e <= s) { error = "Invalid booking interval"; return false; }
+        if (s < 0 || e <= s) { error = "Khung giờ đặt sân không hợp lệ"; return false; }
         out.push_back({s,e,b.bookingId});
     }
     for (auto* n = tournaments.get_head(); n; n = n->next) {
         const auto& t = n->data;
         if (t.getRequestedFieldId() != field || !reservesTime(t.getStatus())) continue;
         auto first = DateTime::toIsoDate(t.getStartDate()), last = DateTime::toIsoDate(t.getEndDate());
-        if (first.empty() || last.empty() || first > last) { error = "Invalid tournament dates"; return false; }
+        if (first.empty() || last.empty() || first > last) { error = "Ngày tổ chức giải đấu không hợp lệ"; return false; }
         if (day < first || day > last) continue;
         int s, e;
-        if (!parseInterval(t.getTimeSlot(),s,e)) { error = "Invalid tournament interval"; return false; }
+        if (!parseInterval(t.getTimeSlot(),s,e)) { error = "Khung giờ tổ chức giải đấu không hợp lệ"; return false; }
         out.push_back({s,e,t.getTournamentId()});
     }
     return true;

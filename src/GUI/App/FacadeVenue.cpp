@@ -97,7 +97,7 @@ bool Facade::goiYKhungGio(const SuggestionRequest& request,
 bool Facade::datSanTheoKhungGio(const VenueBookingRequest& req, std::string& bId, std::string& err) {
     bId.clear(); User* actor = Session::getInstance().getUser();
     if (!actor || !actor->canUseRenterServices() || req.customerId != actor->get_user_id()) {
-        err = "Booking requires the current customer"; return false;
+        err = "Vui lòng sử dụng tài khoản người thuê để đặt sân"; return false;
     }
     if (!booking_service_.createBooking(req, bId, err)) return false;
     refreshCache();
@@ -106,9 +106,9 @@ bool Facade::datSanTheoKhungGio(const VenueBookingRequest& req, std::string& bId
 
 bool Facade::datNhieuKhungGio(const LinkedList<VenueBookingRequest>& reqs, LinkedList<std::string>& bIds, std::string& err) {
     bIds.clear(); User* actor = Session::getInstance().getUser();
-    if (!actor || !actor->canUseRenterServices()) { err = "Customer login required"; return false; }
+    if (!actor || !actor->canUseRenterServices()) { err = "Vui lòng đăng nhập bằng tài khoản người thuê"; return false; }
     for (auto* n = reqs.get_head(); n; n = n->next) {
-        if (n->data.customerId != actor->get_user_id()) { err = "Booking owner mismatch"; return false; }
+        if (n->data.customerId != actor->get_user_id()) { err = "Thông tin người đặt không khớp tài khoản hiện tại"; return false; }
     }
     if (!booking_service_.createBookings(reqs, bIds, err)) return false;
     refreshCache();

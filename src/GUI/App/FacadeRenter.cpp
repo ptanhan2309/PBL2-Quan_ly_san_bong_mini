@@ -141,7 +141,7 @@ KetQua Facade::guiHoacSuaDanhGia(const std::string& sdt, const std::string& tenK
                                 const std::string& danhGiaId) {
     User* actor = Session::getInstance().getUser();
     if (!actor || !actor->canUseRenterServices() || actor->get_phone_number() != sdt)
-        return {false, "Review requires the current customer"};
+        return {false, "Vui lòng đăng nhập bằng tài khoản người thuê để đánh giá"};
     (void)tenKhach;
     Review r(danhGiaId, actor->get_user_id(), maSan, "", soSao, DateTime::today(), noiDung, actor->get_name());
     std::string error;
@@ -154,7 +154,7 @@ KetQua Facade::capNhatThongTinUser(const std::string& sdt, const std::string& ho
 
 KetQua Facade::capNhatThongTinUser(const std::string& sdtCu, const std::string& hoTenMoi, const std::string& sdtMoi) {
     User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_phone_number() != sdtCu || hoTenMoi.empty()) return {false, "Invalid profile update"};
+    if (!actor || actor->get_phone_number() != sdtCu || hoTenMoi.empty()) return {false, "Thông tin cập nhật hồ sơ không hợp lệ"};
     std::string error;
     if (!account_service_.updateUser(sdtCu, hoTenMoi, sdtMoi, error)) return {false, error};
     refreshCache();
@@ -163,7 +163,7 @@ KetQua Facade::capNhatThongTinUser(const std::string& sdtCu, const std::string& 
 
 KetQua Facade::doiMatKhauUser(const std::string& sdt, const std::string& matKhauCu, const std::string& matKhauMoi) {
     User* actor = Session::getInstance().getUser();
-    if (!actor || actor->get_phone_number() != sdt) return {false, "Account ownership mismatch"};
+    if (!actor || actor->get_phone_number() != sdt) return {false, "Bạn không có quyền chỉnh sửa tài khoản này"};
     std::string err;
     if (!account_service_.authenticate(sdt, matKhauCu, err)) return {false, u8"Mật khẩu hiện tại không chính xác!"};
     if (!account_service_.resetPassword(sdt, matKhauMoi, err)) return {false, err};

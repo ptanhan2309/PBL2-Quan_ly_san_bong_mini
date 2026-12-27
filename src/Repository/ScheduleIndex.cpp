@@ -24,13 +24,13 @@ bool ScheduleIndex::rebuild(
 
         const std::string date = DateTime::toIsoDate(booking.date);
         if (date.empty()) {
-            error = "Invalid booking date";
+            error = "	Ngày đặt sân không hợp lệ";
             return false;
         }
         const int start = minutes(booking.startTime);
         const int end = minutes(booking.endTime);
         if (start < 0 || end <= start) {
-            error = "Invalid booking interval";
+            error = "Khung giờ đặt sân không hợp lệ";
             return false;
         }
         if (!rebuilt.insertInterval(
@@ -52,14 +52,14 @@ bool ScheduleIndex::rebuild(
         const std::string lastDate =
             DateTime::toIsoDate(tournament.getEndDate());
         if (firstDate.empty() || lastDate.empty() || firstDate > lastDate) {
-            error = "Invalid tournament dates";
+            error = "Ngày tổ chức giải đấu không hợp lệ";
             return false;
         }
 
         int start = 0;
         int end = 0;
         if (!parseInterval(tournament.getTimeSlot(), start, end)) {
-            error = "Invalid tournament interval";
+            error = "Khung giờ tổ chức giải đấu không hợp lệ";
             return false;
         }
 
@@ -74,7 +74,7 @@ bool ScheduleIndex::rebuild(
                 break;
             }
             if (!nextDate(firstDate)) {
-                error = "Invalid tournament dates";
+                error = "Ngày tổ chức giải đấu không hợp lệ";
                 return false;
             }
         }

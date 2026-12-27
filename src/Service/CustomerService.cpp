@@ -24,7 +24,7 @@ bool CustomerService::addReview(const Review& review, std::string& error) {
 bool CustomerService::addOrUpdateReview(const Review& review, std::string& error) {
     if (review.getRating() < 1 || review.getRating() > 5 ||
         review.getComment().find_first_not_of(" \t\r\n") == std::string::npos) {
-        error = "Invalid rating or empty comment"; return false;
+        error = "Số sao không hợp lệ hoặc nội dung nhận xét đang trống"; return false;
     }
     Customer actor;
     if (!customer_repository_.findCustomerByUserId(review.getCustomerId(), actor, error)) return false;
@@ -40,7 +40,7 @@ bool CustomerService::addOrUpdateReview(const Review& review, std::string& error
         const bool sameOwner = old.getCustomerId() == actor.getUserId() ||
                                old.getCustomerId() == actor.get_phone_number();
         if (editing && old.getReviewId() == review.getReviewId()) {
-            if (!sameOwner || old.getFieldId() != review.getFieldId()) { error = "Review ownership mismatch"; return false; }
+            if (!sameOwner || old.getFieldId() != review.getFieldId()) { error = "Bạn không có quyền chỉnh sửa đánh giá này"; return false; }
             if (!old.getBookingId().empty()) {
                 if (!requestedBookingId.empty() && requestedBookingId != old.getBookingId()) {
                     error = u8"Không thể đổi đơn đặt đã gắn với đánh giá.";
@@ -51,10 +51,10 @@ bool CustomerService::addOrUpdateReview(const Review& review, std::string& error
             found = true;
             date = old.getCreatedAt();
         } else if (!editing && sameOwner && old.getFieldId() == review.getFieldId()) {
-            error = "Review already exists for this field"; return false;
+            error = "Bạn đã gửi đánh giá cho sân này"; return false;
         }
     }
-    if (editing && !found) { error = "Review not found"; return false; }
+    if (editing && !found) { error = "Không tìm thấy đánh giá"; return false; }
     std::string bookingId;
     if (!customer_repository_.resolveCompletedBooking(actor, review.getFieldId(), requestedBookingId,
                                                       bookingId, error)) return false;

@@ -21,7 +21,7 @@ bool VenueService::createBooking(
 bool VenueService::createBookings(const LinkedList<VenueBookingRequest>& requests,
                                   LinkedList<std::string>& ids, std::string& error) const {
     ids.clear(); error.clear();
-    if (requests.isEmpty()) { error = "Empty booking request"; return false; }
+    if (requests.isEmpty()) { error = u8"Chưa có yêu cầu đặt sân."; return false; }
     LinkedList<VenueFacilityRecord> facilities;
     LinkedList<VenueFieldRecord> fields;
     LinkedList<VenuePriceRecord> prices;
