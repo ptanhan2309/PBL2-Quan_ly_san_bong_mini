@@ -21,6 +21,11 @@ float RongVua(float requested);
 
 // Cắt text UTF-8 theo vùng hiển thị, tooltip giữ toàn bộ nội dung.
 void TextFit(const char* text, float width = 0.0f, float align = 0.0f);
-void CanGiuaHang(float itemHeight, float rowHeight = 44.0f);
+void CanGiuaHang(float itemHeight, float rowHeight = 0.0f);
+// Kích thước tối thiểu sau khi font được tăng tại màn hình DPI cao.
+float TyLeBang();
+float ChieuCaoHangBang();
+// Đặt widget hoặc cả nhóm nút vào giữa chiều rộng ô hiện tại.
+void CanGiuaCot(float itemWidth);
 
 }  // namespace Widgets

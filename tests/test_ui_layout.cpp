@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include "GUI/Theme/Theme.h"
 #include "GUI/Theme/Fonts.h"
 #include "GUI/Widgets/Badge.h"
@@ -18,6 +19,136 @@
 #include "GUI/Widgets/StarRating.h"
 #include "GUI/Widgets/Table.h"
 #include "GUI/Widgets/TimePicker.h"
+
+namespace {
+void testLockedTables() {
+    auto& io = ImGui::GetIO();
+    const std::vector<Widgets::TableColumn> cols = {
+        {u8"Mã đơn", 100, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Sân bóng", 170, ImGuiTableColumnFlags_WidthStretch, 0.5f, true},
+        {u8"Ngày đá", 110, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Khung giờ", 140, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Giá tiền", 120, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Trạng thái", 140, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Hành động", 124, ImGuiTableColumnFlags_WidthFixed}};
+    // LÝ DO CHỌN: Kiểm tra vùng hình học thật trong ImGui, không chỉ kiểm tra không crash.
+    for (float fontScale : {1.0f, 1.5f, 2.0f}) {
+        io.FontGlobalScale = fontScale;
+        for (float windowWidth : {1500.0f, 850.0f, 600.0f, 1500.0f}) {
+            for (int frame = 0; frame < 5; ++frame) {
+                io.DisplaySize = ImVec2(windowWidth, 700);
+                io.DeltaTime = 1.0f / 60;
+                ImGui::NewFrame();
+                ImGui::SetNextWindowPos(ImVec2(0, 0));
+                ImGui::SetNextWindowSize(ImVec2(windowWidth, 700));
+                ImGui::Begin("table_geometry", nullptr, ImGuiWindowFlags_NoDecoration);
+                assert(Widgets::BeginDataTable("booking", cols,
+                    ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_Sortable |
+                    ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable,
+                    220.0f, true));
+                auto* t = ImGui::GetCurrentTable();
+                assert(!(t->Flags & (ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable)));
+                for (int c = 0; c < t->ColumnsCount; ++c) {
+                    assert(t->Columns[c].Flags & ImGuiTableColumnFlags_NoResize);
+                    assert(t->Columns[c].WidthGiven >= cols[c].chieuRong * fontScale - 2.0f);
+                }
+                assert(ImGui::TableGetSortSpecs() != nullptr);
+                ImGui::TableNextRow(ImGuiTableRowFlags_None, 70.0f);
+                if (ImGui::TableSetColumnIndex(5)) {
+                    const float cx = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x * 0.5f;
+                    Widgets::BookingStatusBadge(u8"Chờ hoàn thành");
+                    assert(std::fabs((ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * .5f - cx) <= 1.5f);
+                    const float cy = t->RowPosY1 + t->RowMinHeight * 0.5f;
+                    assert(std::fabs((ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * .5f - cy) <= 1.5f);
+                }
+                if (ImGui::TableSetColumnIndex(6)) {
+                    const float cx = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x * .5f;
+                    Widgets::CanGiuaHang(24);
+                    Widgets::CanGiuaCot(80);
+                    ImGui::Button(u8"Hủy đơn", ImVec2(80, 24));
+                    assert(std::fabs((ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * .5f - cx) <= 1.5f);
+                }
+                for (int r = 0; r < 7; ++r) {
+                    ImGui::TableNextRow(ImGuiTableRowFlags_None, 44);
+                    if (ImGui::TableSetColumnIndex(1))
+                        Widgets::TextCell(u8"Cơ sở Sao Vàng / Sân 5 người", .5f, true);
+                }
+                if (t->Flags & ImGuiTableFlags_ScrollX) {
+                    auto* w = t->InnerWindow;
+                    if (frame >= 2) {
+                        assert(w->ScrollMax.x > 0);
+                        if (frame >= 3) {
+                            assert(std::fabs(w->Scroll.x - w->ScrollMax.x) <= 1.5f);
+                            const auto& last = t->Columns[t->ColumnsCount - 1];
+                            assert(last.IsVisibleX && last.WorkMaxX <= t->InnerClipRect.Max.x + 1.5f);
+                        }
+                    }
+                    ImGui::SetScrollX(w, w->ScrollMax.x);
+                } else {
+                    assert(t->Columns[t->ColumnsCount - 1].WorkMaxX <= t->WorkRect.Max.x + 1.5f);
+                }
+                ImGui::EndTable();
+                ImGui::End();
+                ImGui::Render();
+            }
+        }
+    }
+    io.FontGlobalScale = 1.0f;
+}
+
+void testSlotGridScroll() {
+    auto& io = ImGui::GetIO();
+    const std::vector<std::string> slots = {"06:00 - 07:30", "07:30 - 09:00", "09:00 - 10:30",
+        "10:30 - 12:00", "12:00 - 13:30", "13:30 - 15:00", "15:00 - 16:30",
+        "16:30 - 18:00", "18:00 - 19:30", "19:30 - 21:00", "21:00 - 22:30"};
+    std::string date = "28/12/2026";
+    for (int count : {13, 20, 99, 501}) {
+        std::vector<std::string> fields;
+        for (int i = 0; i < count; ++i) fields.push_back("S5-" + std::to_string(i + 1));
+        const std::map<std::pair<std::string, std::string>, Widgets::SlotInfo> grid;
+        for (int frame = 0; frame < 5; ++frame) {
+            io.DisplaySize = ImVec2(900, 768);
+            io.DeltaTime = 1.0f / 60;
+            ImGui::NewFrame();
+            ImGui::SetNextWindowPos(ImVec2(0, 0));
+            ImGui::SetNextWindowSize(ImVec2(900, 768));
+            ImGui::Begin("slot_geometry", nullptr, ImGuiWindowFlags_NoDecoration);
+            ImGui::PushID("grid");
+            const int page = count > 500 ? 1 : 0;
+            ImGui::GetStateStorage()->SetInt(ImGui::GetID("##field_page"), page);
+            ImGui::PushID(page);
+            const ImGuiID id = ImGui::GetID("##slot_table");
+            ImGui::PopID();
+            ImGui::PopID();
+            Widgets::SlotGrid::Render("grid", date, fields, slots, grid);
+            auto* t = ImGui::GetCurrentContext()->Tables.GetByKey(id);
+            assert(t && t->ColumnsCount == (page ? count - 500 : count) + 1);
+            auto* w = t->InnerWindow;
+            if (count <= 500) {
+                assert(t->Flags & ImGuiTableFlags_ScrollX);
+                if (frame >= 2) {
+                    assert(w->ScrollMax.x > 0);
+                    if (frame >= 3) {
+                        const auto& last = t->Columns[t->ColumnsCount - 1];
+                        assert(std::fabs(w->Scroll.x - w->ScrollMax.x) <= 1.5f);
+                        assert(last.IsVisibleX && last.WorkMaxX <= t->InnerClipRect.Max.x + 1.5f);
+                        assert(std::string(ImGui::TableGetColumnName(t, t->ColumnsCount - 1)) == fields.back());
+                    }
+                }
+                ImGui::SetScrollX(w, w->ScrollMax.x);
+            }
+            // Cuộn dọc tới ca cuối cùng, kể cả sau khi cuộn ngang.
+            if (frame >= 3) {
+                assert(w->ScrollMax.y > 0 && std::fabs(w->Scroll.y - w->ScrollMax.y) <= 1.5f);
+                assert(t->RowPosY2 <= t->InnerClipRect.Max.y + 2.0f);
+            }
+            ImGui::SetScrollY(w, w->ScrollMax.y);
+            ImGui::End();
+            ImGui::Render();
+        }
+    }
+}
+}
 
 int main() {
     ImGui::CreateContext();
@@ -69,7 +200,7 @@ int main() {
             Widgets::Card("list", u8"Danh bạ", [&] {
                 Widgets::Table("table", cols, f % 25 < 5 ? std::vector<Widgets::TableRow>{} : rows, table,
                     [](const Widgets::TableRow& row, int c) {
-                        if (c == 2) { Widgets::CanGiuaHang(24); Widgets::BookingStatusBadge(row.oDuLieu[2].c_str()); }
+                        if (c == 2) { Widgets::BookingStatusBadge(row.oDuLieu[2].c_str()); }
                         else if (c == 3) { Widgets::CanGiuaHang(24); ImGui::Button("Edit", ImVec2(60,24)); }
                         else Widgets::TextCell(row.oDuLieu[c].c_str());
                     }, [](const Widgets::TableRow&) {});
@@ -114,6 +245,8 @@ int main() {
         ImGui::End();
         ImGui::Render();
     }
+    testLockedTables();
+    testSlotGridScroll();
     ImGui::DestroyContext();
-    std::cout << "PASS: 100 frames, 4 viewport sizes, card padding, responsive panels, modal size and center, tables, date/time and schedules.\n";
+    std::cout << "PASS: 100 frames, 4 viewport sizes, card padding, responsive panels, modal size and center, tables, date/time and schedules; locked column widths, centered widgets, scroll to last field.\n";
 }

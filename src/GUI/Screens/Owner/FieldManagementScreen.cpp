@@ -31,7 +31,7 @@ void FieldManagementScreen::onEnter() {
     // Thiết lập cấu hình cột cho Bảng danh sách sân
     tableColsSan_ = {
         {u8"Mã sân", 90.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Tên sân bóng", 200.0f, ImGuiTableColumnFlags_WidthStretch},
+        {u8"Tên sân bóng", 200.0f, ImGuiTableColumnFlags_WidthStretch, 0.5f, true},
         {u8"Loại sân", 100.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Giá thuê (VNĐ/h)", 130.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Trạng thái", 120.0f, ImGuiTableColumnFlags_WidthFixed},
@@ -175,7 +175,6 @@ void FieldManagementScreen::renderTabDanhSachSan() {
             tableStateSan_,
             [this, &toggleId,&nextStatus](const Widgets::TableRow& row, int col) {
                 if (col == 4) {
-                    Widgets::CanGiuaHang(24.0f);
                     // Trạng thái: hiển thị Badge
                     bool isBaoTri = (row.oDuLieu[4] == u8"Bảo trì");
                     if(row.oDuLieu[4]==u8"Ngừng hoạt động") Widgets::BadgeCanhBao(u8"Ngừng hoạt động");
@@ -185,13 +184,19 @@ void FieldManagementScreen::renderTabDanhSachSan() {
                         Widgets::BadgeTrong(u8"Sẵn sàng");
                     }
                 } else if (col == 5) {
-                    Widgets::CanGiuaHang(26.0f);
+                    const float scale = Widgets::TyLeBang();
+                    const float buttonHeight = ImGui::GetFrameHeight();
+                    const float buttonWidth = 52.0f * scale;
+                    const float statusButtonWidth = 112.0f * scale;
+                    const float gap = 6.0f * scale;
+                    Widgets::CanGiuaHang(buttonHeight);
+                    Widgets::CanGiuaCot(buttonWidth * 3 + statusButtonWidth + 3 * gap);
                     // Hành động: Sửa, Khóa/Mở, Xóa
                     std::string maSan = row.id;
 
                     // Nút Sửa
                     std::string btnSuaId = u8"Sửa##" + maSan;
-                    if (Widgets::NutPhu(btnSuaId.c_str(), ImVec2(52.0f, 26.0f))) {
+                    if (Widgets::NutPhu(btnSuaId.c_str(), ImVec2(buttonWidth, buttonHeight))) {
                         auto san = GUI::App::Facade::getInstance().getSanBong(maSan);
                         if (san) {
                             maSanDangSua_ = san->maSan;
@@ -201,32 +206,32 @@ void FieldManagementScreen::renderTabDanhSachSan() {
                         }
                     }
 
-                    ImGui::SameLine(0.0f, 6.0f);
+                    ImGui::SameLine(0.0f, gap);
 
-                    if(ImGui::SmallButton(u8"Trạng thái")) ImGui::OpenPopup("##field_status");
+                    if(Widgets::NutPhu(u8"Trạng thái", ImVec2(statusButtonWidth, buttonHeight))) ImGui::OpenPopup("##field_status");
                     if(ImGui::BeginPopup("##field_status")){
                         if(ImGui::Selectable(u8"Sẵn sàng")){toggleId=maSan;nextStatus=0;}
                         if(ImGui::Selectable(u8"Bảo trì")){toggleId=maSan;nextStatus=2;}
                         if(ImGui::Selectable(u8"Ngừng hoạt động")){toggleId=maSan;nextStatus=1;}
                         ImGui::EndPopup();
                     }
-                    ImGui::SameLine(0.0f, 6.0f);
+                    ImGui::SameLine(0.0f, gap);
 
-                    if (Widgets::NutPhu(u8"Ảnh", ImVec2(52.0f, 26.0f))) {
+                    if (Widgets::NutPhu(u8"Ảnh", ImVec2(buttonWidth, buttonHeight))) {
                         maSanUploadAnh_ = maSan;
                         tenSanUploadAnh_ = row.oDuLieu[1];
                         duongDanAnhMoi_ = GUI::App::Facade::getInstance().getAnhSan(maSan);
                         Widgets::MoModalXacNhan(u8"Cập nhật ảnh sân bóng");
                     }
-                    ImGui::SameLine(0.0f, 6.0f);
+                    ImGui::SameLine(0.0f, gap);
                     // Nút Xóa (yêu cầu ModalXacNhan)
                     std::string btnXoaId = u8"Xóa##" + maSan;
-                    if (Widgets::NutNguyHiem(btnXoaId.c_str(), ImVec2(52.0f, 26.0f))) {
+                    if (Widgets::NutNguyHiem(btnXoaId.c_str(), ImVec2(buttonWidth, buttonHeight))) {
                         maSanCanXoa_ = maSan;
                         Widgets::MoModalXacNhan(u8"Xác nhận xóa sân bóng");
                     }
                 } else {
-                    Widgets::TextCell(row.oDuLieu[col].c_str(), col == 3 ? 1.0f : 0.0f);
+                    Widgets::TextCell(row.oDuLieu[col].c_str(), 0.5f, col == 1);
                 }
             }
         );

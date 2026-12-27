@@ -82,7 +82,7 @@ std::string dinhDangTien(long long soTien) {
 void LichDatScreen::onEnter() {
     tableCols_ = {
         {u8"Mã đơn", 100.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Sân bóng", 110.0f, ImGuiTableColumnFlags_WidthStretch},
+        {u8"Sân bóng", 170.0f, ImGuiTableColumnFlags_WidthStretch, 0.5f, true},
         {u8"Ngày đá", 110.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Khung giờ", 140.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Giá tiền", 120.0f, ImGuiTableColumnFlags_WidthFixed},
@@ -211,7 +211,6 @@ void LichDatScreen::renderTableDonDat() {
         tableState_,
         [this](const Widgets::TableRow& row, int col) {
             if (col == 5) {
-                Widgets::CanGiuaHang(24);
                 Widgets::BookingStatusBadge(row.oDuLieu[5].c_str());
             } else if (col == 6) {
                 // Cột Thao tác: Nút Hủy
@@ -221,9 +220,12 @@ void LichDatScreen::renderTableDonDat() {
                     DateTime::isValidTime(row.oDuLieu[6]) &&
                     !DateTime::isPastSlot(row.oDuLieu[2], row.oDuLieu[6]);
                 if (coTheHuy) {
-                    Widgets::CanGiuaHang(24);
+                    const float buttonWidth = 100.0f * Widgets::TyLeBang();
+                    const float buttonHeight = ImGui::GetFrameHeight();
+                    Widgets::CanGiuaHang(buttonHeight);
+                    Widgets::CanGiuaCot(buttonWidth);
                     std::string btnCancelId = u8"Hủy đơn##" + row.id;
-                    if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(80.0f, 24.0f))) {
+                    if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(buttonWidth, buttonHeight))) {
                         maDonCanHuy_ = row.id;
                         Widgets::MoModalXacNhan(u8"Xác nhận hủy đặt sân");
                     }
@@ -233,7 +235,7 @@ void LichDatScreen::renderTableDonDat() {
                     ImGui::PopStyleColor();
                 }
             } else {
-                Widgets::TextCell(row.oDuLieu[col].c_str(), col == 4 ? 1.0f : 0.0f);
+                Widgets::TextCell(row.oDuLieu[col].c_str(), 0.5f, col == 1);
             }
         }
     );

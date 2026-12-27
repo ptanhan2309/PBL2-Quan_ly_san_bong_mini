@@ -15,10 +15,10 @@ void KhachHangScreen::onEnter() {
     // Cấu hình bảng danh bạ khách hàng
     tableColsDanhBa_ = {
         {u8"STT", 60.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Họ và tên", 180.0f, ImGuiTableColumnFlags_WidthStretch},
+        {u8"Họ và tên", 180.0f, ImGuiTableColumnFlags_WidthStretch, 0.5f, true},
         {u8"Số điện thoại", 130.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Hoàn thành", 110.0f, ImGuiTableColumnFlags_WidthFixed, 1.0f},
-        {u8"Số lần hủy", 110.0f, ImGuiTableColumnFlags_WidthFixed, 1.0f}
+        {u8"Hoàn thành", 110.0f, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Số lần hủy", 110.0f, ImGuiTableColumnFlags_WidthFixed}
     };
 
     reloadViewModel();

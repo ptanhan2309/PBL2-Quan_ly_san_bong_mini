@@ -227,7 +227,8 @@ bool InputInt(
     int& giaTri,
     const char* loi,
     int step,
-    int stepFast
+    int stepFast,
+    float width
 ) {
     ImGui::PushID(id);
     HienThiNhan(label);
@@ -239,9 +240,9 @@ bool InputInt(
     }
 
     // LÝ DO CHỌN: Padding không biến động theo số chữ số; bỏ step khi ô quá hẹp.
-    const float avail = ImGui::GetContentRegionAvail().x;
+    const float avail = RongVua(width);
     const bool vuaNut = avail >= 100.0f + 2 * ImGui::GetFrameHeight();
-    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::SetNextItemWidth(avail);
     bool changed = ImGui::InputInt("##int_input", &giaTri, vuaNut ? step : 0, vuaNut ? stepFast : 0);
 
     if (coLoi) {

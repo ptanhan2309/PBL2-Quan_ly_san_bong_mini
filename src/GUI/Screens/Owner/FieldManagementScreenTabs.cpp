@@ -66,27 +66,26 @@ void FieldManagementScreen::renderTabKhungGio() {
         ImGui::TextUnformatted(u8"Danh sách khung giờ đang áp dụng:");
         ImGui::Spacing();
 
-        if (ImGui::BeginTable("##tbl_khung_gio", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg)) {
-            ImGui::TableSetupColumn(u8"Mã KG", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn(u8"Giờ bắt đầu", ImGuiTableColumnFlags_WidthFixed, 120.0f);
-            ImGui::TableSetupColumn(u8"Giờ kết thúc", ImGuiTableColumnFlags_WidthFixed, 120.0f);
-            ImGui::TableSetupColumn(u8"Đặc tính", ImGuiTableColumnFlags_WidthFixed, 140.0f);
-            ImGui::TableHeadersRow();
-
+        const std::vector<Widgets::TableColumn> cols = {
+            {u8"Mã KG", 80, ImGuiTableColumnFlags_WidthFixed},
+            {u8"Giờ bắt đầu", 120, ImGuiTableColumnFlags_WidthFixed},
+            {u8"Giờ kết thúc", 120, ImGuiTableColumnFlags_WidthFixed},
+            {u8"Đặc tính", 140, ImGuiTableColumnFlags_WidthStretch}};
+        if (Widgets::BeginDataTable("##tbl_khung_gio", cols,
+                ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg, 400.0f)) {
             for (const auto& kg : danhSachKhungGio_) {
-                ImGui::TableNextRow(ImGuiTableRowFlags_None, 44);
+                ImGui::TableNextRow(ImGuiTableRowFlags_None, Widgets::ChieuCaoHangBang());
 
-                ImGui::TableSetColumnIndex(0);
-                Widgets::TextCell(kg.id.c_str());
+                if (ImGui::TableSetColumnIndex(0))
+                    Widgets::TextCell(kg.id.c_str());
 
-                ImGui::TableSetColumnIndex(1);
-                Widgets::TextCell(kg.batDau.c_str());
+                if (ImGui::TableSetColumnIndex(1))
+                    Widgets::TextCell(kg.batDau.c_str());
 
-                ImGui::TableSetColumnIndex(2);
-                Widgets::TextCell(kg.ketThuc.c_str());
+                if (ImGui::TableSetColumnIndex(2))
+                    Widgets::TextCell(kg.ketThuc.c_str());
 
-                ImGui::TableSetColumnIndex(3);
-                Widgets::CanGiuaHang(24);
+                if (!ImGui::TableSetColumnIndex(3)) continue;
                 if (kg.laGioVang) {
                     Widgets::BadgeNoiBat(u8"Giờ vàng");
                 } else {
@@ -157,22 +156,25 @@ void FieldManagementScreen::renderTabGiaThueMaTran(){
             }
         }
         auto& facade=GUI::App::Facade::getInstance();
-        const float col=204,minW=155+col*types.size();
-        const bool scroll=ImGui::GetContentRegionAvail().x<minW;
-        auto flags=ImGuiTableFlags_BordersInnerH|ImGuiTableFlags_RowBg|ImGuiTableFlags_SizingFixedFit|ImGuiTableFlags_ScrollY;
-        if(scroll)flags|=ImGuiTableFlags_ScrollX;
-        if(ImGui::BeginTable("##pricing",static_cast<int>(types.size())+1,flags,ImVec2(0,std::min(450.0f,44.f*(n+1))),scroll?minW:0)){
-            ImGui::TableSetupColumn(u8"Khung giờ",ImGuiTableColumnFlags_WidthFixed,155);
-            for(int size:types)ImGui::TableSetupColumn((std::to_string(size)+u8" người (VNĐ)").c_str(),scroll?ImGuiTableColumnFlags_WidthFixed:ImGuiTableColumnFlags_WidthStretch,scroll?col:1);
-            ImGui::TableSetupScrollFreeze(1,1);ImGui::TableHeadersRow();
+        std::vector<Widgets::TableColumn> priceCols = {
+            {u8"Khung giờ", 155, ImGuiTableColumnFlags_WidthFixed}};
+        for (int size : types)
+            priceCols.push_back({std::to_string(size) + u8" người (VNĐ)", 204, ImGuiTableColumnFlags_WidthStretch});
+        if (Widgets::BeginDataTable("##pricing", priceCols,
+                ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg,
+                std::min(450.0f, 44.0f * (n + 1) + ImGui::GetStyle().ScrollbarSize + 8.0f), true)) {
             for(int i=0;i<n;++i){
                 const auto& kg=danhSachKhungGio_[i];auto slot=kg.batDau+" - "+kg.ketThuc;
-                ImGui::TableNextRow(ImGuiTableRowFlags_None,44);ImGui::TableSetColumnIndex(0);Widgets::TextCell(slot.c_str());
+                ImGui::TableNextRow(ImGuiTableRowFlags_None,Widgets::ChieuCaoHangBang());
+                if (ImGui::TableSetColumnIndex(0)) Widgets::TextCell(slot.c_str());
                 for(size_t c=0;c<types.size();++c){
-                    ImGui::TableSetColumnIndex(static_cast<int>(c+1));auto key=std::make_pair(slot,types[c]);
+                    if (!ImGui::TableSetColumnIndex(static_cast<int>(c+1))) continue;
+                    auto key=std::make_pair(slot,types[c]);
                     auto it=giaChoLuu_.find(key);int value=it!=giaChoLuu_.end()?it->second:static_cast<int>(facade.getGiaMaTran(slot,types[c]));
                     ImGui::PushID(i);ImGui::PushID(types[c]);Widgets::CanGiuaHang(ImGui::GetFrameHeight());
-                    if(Widgets::InputInt(nullptr,"##price",value,nullptr,10000,50000))giaChoLuu_[key]=value;
+                    const float inputWidth = Widgets::RongVua(204.0f * Widgets::TyLeBang());
+                    Widgets::CanGiuaCot(inputWidth);
+                    if(Widgets::InputInt(nullptr,"##price",value,nullptr,10000,50000,inputWidth))giaChoLuu_[key]=value;
                     ImGui::PopID();ImGui::PopID();
                 }
             }

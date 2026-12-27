@@ -162,44 +162,56 @@ bool SlotGrid::Render(
         return coThayDoi;
     }
 
-    const int totalCols = static_cast<int>(danhSachMaSan.size()) + 1;
-    // LÝ DO CHỌN: tính kích thước theo chữ thật và padding; cố định giờ/header khi cuộn.
-    float timeWidth = 120;
-    for (const auto& slot : danhSachKhungGio) timeWidth = std::max(timeWidth, ImGui::CalcTextSize(slot.c_str()).x + 12);
-    float slotWidth = std::max(150.0f, ImGui::CalcTextSize(u8"Ngừng hoạt động").x + 24);
-    for (const auto& field : danhSachMaSan) slotWidth = std::max(slotWidth, ImGui::CalcTextSize(field.c_str()).x + 24);
-    const float innerWidth = timeWidth + slotWidth * danhSachMaSan.size() + 2 * totalCols * ImGui::GetStyle().CellPadding.x;
-    const bool scrollX = innerWidth > ImGui::GetContentRegionAvail().x;
-    const bool scrollY = danhSachKhungGio.size() > 9 || scrollX;
-    ImGuiTableFlags tblFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
-        (scrollX ? ImGuiTableFlags_SizingFixedFit : ImGuiTableFlags_SizingStretchSame);
-    if (scrollX) tblFlags |= ImGuiTableFlags_ScrollX;
-    if (scrollY) tblFlags |= ImGuiTableFlags_ScrollY;
-    const float height = scrollY ? std::min(440.0f, 44.0f * (danhSachKhungGio.size() + 1)) : 0;
-    if (ImGui::BeginTable("##slot_table", totalCols, tblFlags, ImVec2(0, height), scrollX ? innerWidth : 0)) {
-        if (scrollX || scrollY) ImGui::TableSetupScrollFreeze(scrollX ? 1 : 0, 1);
-        ImGui::TableSetupColumn(u8"Khung giờ", ImGuiTableColumnFlags_WidthFixed, timeWidth);
-        for (const auto& maSan : danhSachMaSan) {
-            ImGui::TableSetupColumn(maSan.c_str(), scrollX ? ImGuiTableColumnFlags_WidthFixed :
-                   ImGuiTableColumnFlags_WidthStretch, scrollX ? slotWidth : 1.0f);
-        }
-        ImGui::TableHeadersRow();
-
+    // LÝ DO CHỌN: Giới hạn số cột mỗi bảng dưới giới hạn 512 của Dear ImGui.
+    // Cơ sở thông thường vẫn cuộn liên tục toàn bộ sân; chỉ chia trang khi quá 500 sân.
+    constexpr size_t maxFieldsPerTable = 500;
+    const int pages = static_cast<int>((danhSachMaSan.size() + maxFieldsPerTable - 1) / maxFieldsPerTable);
+    auto* storage = ImGui::GetStateStorage();
+    const ImGuiID pageId = ImGui::GetID("##field_page");
+    int page = std::clamp(storage->GetInt(pageId, 0), 0, pages - 1);
+    if (pages > 1) {
+        ImGui::BeginDisabled(page == 0);
+        if (Widgets::NutPhu(u8"<##field_prev")) --page;
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::Text(u8"Nhóm sân %d / %d", page + 1, pages);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(page == pages - 1);
+        if (Widgets::NutPhu(u8">##field_next")) ++page;
+        ImGui::EndDisabled();
+        storage->SetInt(pageId, page);
+    }
+    const size_t firstField = static_cast<size_t>(page) * maxFieldsPerTable;
+    const size_t lastField = std::min(firstField + maxFieldsPerTable, danhSachMaSan.size());
+    std::vector<TableColumn> cols = {{u8"Khung giờ", 120.0f, ImGuiTableColumnFlags_WidthFixed}};
+    for (const auto& slot : danhSachKhungGio)
+        cols[0].chieuRong = std::max(cols[0].chieuRong, (ImGui::CalcTextSize(slot.c_str()).x + 12) / TyLeBang());
+    const float slotWidth = std::max(150.0f, (ImGui::CalcTextSize(u8"Ngừng hoạt động").x + 24) / TyLeBang());
+    for (size_t i = firstField; i < lastField; ++i)
+        cols.push_back({danhSachMaSan[i], slotWidth, ImGuiTableColumnFlags_WidthStretch});
+    const float rowHeight = ChieuCaoHangBang();
+    const float buttonHeight = std::max(30.0f, ImGui::GetFrameHeight());
+    const bool scrollY = rowHeight * (danhSachKhungGio.size() + 1) > 440.0f;
+    const float height = std::min(440.0f, rowHeight * (danhSachKhungGio.size() + 1) +
+                                 ImGui::GetStyle().ScrollbarSize + 8.0f);
+    ImGui::PushID(page);
+    if (BeginDataTable("##slot_table", cols, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg, height, scrollY)) {
         // Từng hàng là 1 khung giờ
         for (size_t rowIdx = 0; rowIdx < danhSachKhungGio.size(); ++rowIdx) {
             const auto& khungGio = danhSachKhungGio[rowIdx];
-            ImGui::TableNextRow(ImGuiTableRowFlags_None, 44);
+            ImGui::TableNextRow(ImGuiTableRowFlags_None, rowHeight);
 
             // Cột khung giờ
-            ImGui::TableSetColumnIndex(0);
-            ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-            TextCell(khungGio.c_str());
-            ImGui::PopStyleColor();
+            if (ImGui::TableSetColumnIndex(0)) {
+                ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
+                TextCell(khungGio.c_str());
+                ImGui::PopStyleColor();
+            }
 
             // Các cột sân bóng
-            for (size_t colIdx = 0; colIdx < danhSachMaSan.size(); ++colIdx) {
+            for (size_t colIdx = firstField; colIdx < lastField; ++colIdx) {
                 const auto& maSan = danhSachMaSan[colIdx];
-                ImGui::TableSetColumnIndex(static_cast<int>(colIdx + 1));
+                if (!ImGui::TableSetColumnIndex(static_cast<int>(colIdx - firstField + 1))) continue;
 
                 auto key = std::make_pair(maSan, khungGio);
                 SlotInfo info;
@@ -286,9 +298,10 @@ bool SlotGrid::Render(
 
                 const bool actionable = choPhepChon && ((!allowBookedAction && info.status == SlotStatus::Trong) ||
                     (allowBookedAction && info.status == SlotStatus::ChoHoanThanh && !info.ghiChu.empty()));
+                CanGiuaHang(buttonHeight);
                 ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
                 ImGui::BeginDisabled(!actionable);
-                if (ImGui::Button((std::string(statusLabel) + btnId).c_str(), ImVec2(-1.0f, 30.0f))) {
+                if (ImGui::Button((std::string(statusLabel) + btnId).c_str(), ImVec2(-1.0f, buttonHeight))) {
                     if (actionable) {
                         if (onSlotClicked) {
                             onSlotClicked(maSan, khungGio);
@@ -355,6 +368,7 @@ bool SlotGrid::Render(
         ImGui::EndTable();
     }
 
+    ImGui::PopID(); // Nhóm sân
     ImGui::PopID();
     return coThayDoi;
 }

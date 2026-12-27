@@ -51,7 +51,8 @@ bool InputInt(
     int& giaTri,
     const char* loi = nullptr,
     int step = 1,
-    int stepFast = 10
+    int stepFast = 10,
+    float width = 0.0f
 );
 
 // Ô nhập số điện thoại: chỉ cho phép nhập số và giới hạn tối đa 10 chữ số

@@ -40,13 +40,13 @@ void BookingManagementScreen::render(){
         if(ImGui::Combo(u8"Trạng thái",&status_,labels,8))filter();
         if(Widgets::NutPhu(u8"Làm mới"))reload();
         const std::vector<Widgets::TableColumn> cols={
-            {u8"Mã đơn",100,ImGuiTableColumnFlags_WidthFixed},{u8"Cơ sở / sân",180,ImGuiTableColumnFlags_WidthStretch},
-            {u8"Khách hàng",180,ImGuiTableColumnFlags_WidthStretch},{u8"Ngày",100,ImGuiTableColumnFlags_WidthFixed},
-            {u8"Ca",125,ImGuiTableColumnFlags_WidthFixed},{u8"Giá (đ)",110,ImGuiTableColumnFlags_WidthFixed,1},
-            {u8"Trạng thái",140,ImGuiTableColumnFlags_WidthFixed},{u8"Lý do",150,ImGuiTableColumnFlags_WidthStretch}};
+            {u8"Mã đơn",100,ImGuiTableColumnFlags_WidthFixed},{u8"Cơ sở / sân",180,ImGuiTableColumnFlags_WidthStretch,0.5f,true},
+            {u8"Khách hàng",180,ImGuiTableColumnFlags_WidthStretch,0.5f,true},{u8"Ngày",100,ImGuiTableColumnFlags_WidthFixed},
+            {u8"Ca",125,ImGuiTableColumnFlags_WidthFixed},{u8"Giá (đ)",110,ImGuiTableColumnFlags_WidthFixed},
+            {u8"Trạng thái",140,ImGuiTableColumnFlags_WidthFixed},{u8"Lý do",150,ImGuiTableColumnFlags_WidthStretch,0.5f,true}};
         Widgets::Table("booking_table",cols,rows_,table_,[](const auto& row,int col){
-            if(col==6){Widgets::CanGiuaHang(24);Widgets::BookingStatusBadge(row.oDuLieu[col].c_str());}
-            else Widgets::TextCell(row.oDuLieu[col].c_str(),col==5?1:0);
+            if(col==6){Widgets::BookingStatusBadge(row.oDuLieu[col].c_str());}
+            else Widgets::TextCell(row.oDuLieu[col].c_str(),0.5f,col==1||col==2||col==7);
         },[this](const auto& row){selected_=row.id;});
         auto it=std::find_if(bookings_.begin(),bookings_.end(),[&](const auto& b){return b.maDon==selected_;});
         if(it==bookings_.end())return;

@@ -32,8 +32,8 @@ void GiaiScreen::onEnter() {
     daGuiYeuCau_ = false;
     tableColsGiai_ = {
         {u8"Mã giải", 90.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Tên giải đấu", 230.0f, ImGuiTableColumnFlags_WidthStretch},
-        {u8"Khách đặt", 150.0f, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Tên giải đấu", 230.0f, ImGuiTableColumnFlags_WidthStretch, 0.5f, true},
+        {u8"Khách đặt", 150.0f, ImGuiTableColumnFlags_WidthFixed, 0.5f, true},
         {u8"Số điện thoại", 130.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Bắt đầu", 110.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Kết thúc", 110.0f, ImGuiTableColumnFlags_WidthFixed},
@@ -184,7 +184,6 @@ void GiaiScreen::renderTabDanhSachGiai() {
             tableStateGiai_,
             [this](const Widgets::TableRow& row, int col) {
                 if (col == 6) {
-                    Widgets::CanGiuaHang(24);
                     // Cột Trạng thái Badge
                     const std::string& tt = row.oDuLieu[6];
                     if (tt == u8"Chờ duyệt") {
@@ -199,17 +198,22 @@ void GiaiScreen::renderTabDanhSachGiai() {
                         Widgets::Badge(tt.c_str(), GUI::Theme::Colors::GrayHover, GUI::Theme::Colors::DarkText);
                     }
                 } else if (col == 7) {
-                    Widgets::CanGiuaHang(24);
                     // Cột Thao tác: Sửa / Hủy
                     const auto& status = row.oDuLieu[6];
                     if (status == u8"Đã hủy" || status == u8"Bị từ chối" || status == u8"Đã kết thúc" || status == u8"Hết hạn") {
-                        ImGui::TextDisabled("--");
+                        Widgets::TextCell("--");
                         return;
                     }
+                    const float scale = Widgets::TyLeBang();
+                    const float buttonWidth = 54.0f * scale;
+                    const float gap = 6.0f * scale;
+                    const float buttonHeight = ImGui::GetFrameHeight();
+                    Widgets::CanGiuaHang(buttonHeight);
+                    Widgets::CanGiuaCot(buttonWidth * 2 + gap);
                     std::string btnEditId = u8"Sửa##" + row.id;
                     std::string btnCancelId = u8"Hủy##" + row.id;
 
-                    if (Widgets::NutPhu(btnEditId.c_str(), ImVec2(54.0f, 24.0f))) {
+                    if (Widgets::NutPhu(btnEditId.c_str(), ImVec2(buttonWidth, buttonHeight))) {
                         auto* g = GUI::App::Facade::getInstance().getGiaiDau(row.id);
                         if (g) {
                             giaiDangSua_ = *g;
@@ -217,14 +221,14 @@ void GiaiScreen::renderTabDanhSachGiai() {
                         }
                     }
 
-                    ImGui::SameLine(0.0f, 6.0f);
+                    ImGui::SameLine(0.0f, gap);
 
-                    if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(54.0f, 24.0f))) {
+                    if (Widgets::NutNguyHiem(btnCancelId.c_str(), ImVec2(buttonWidth, buttonHeight))) {
                         maGiaiCanHuy_ = row.id;
                         Widgets::MoModalXacNhan(u8"Xác nhận hủy giải đấu");
                     }
                 } else {
-                    Widgets::TextCell(row.oDuLieu[col].c_str());
+                    Widgets::TextCell(row.oDuLieu[col].c_str(), 0.5f, col == 1 || col == 2);
                 }
             }
         );

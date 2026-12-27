@@ -1,6 +1,7 @@
 #include "GUI/Widgets/Layout.h"
 
 #include <algorithm>
+#include <imgui_internal.h>
 #include <string>
 
 namespace Widgets {
@@ -77,7 +78,23 @@ void TextFit(const char* text, float width, float align) {
     if (full > width && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
+float TyLeBang() {
+    return std::max(1.0f, ImGui::GetFontSize() / 17.0f);
+}
+float ChieuCaoHangBang() {
+    return std::max(44.0f, ImGui::GetFrameHeight() + 2 * ImGui::GetStyle().CellPadding.y);
+}
+void CanGiuaCot(float itemWidth) {
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+        std::max(0.0f, (ImGui::GetContentRegionAvail().x - itemWidth) * 0.5f));
+}
+
 void CanGiuaHang(float itemHeight, float rowHeight) {
+    // LÝ DO CHỌN: Tâm dọc theo chiều cao hàng thật, kể cả hàng có chữ xuống dòng.
+    if (rowHeight <= 0) {
+        const auto* table = ImGui::GetCurrentTable();
+        rowHeight = table && table->IsInsideRow ? table->RowMinHeight : 44.0f;
+    }
     const float offset = std::max(0.0f, (rowHeight - 2 * ImGui::GetStyle().CellPadding.y - itemHeight) * 0.5f);
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + offset);
 }

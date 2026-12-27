@@ -22,6 +22,11 @@ void Badge(const char* text, const ImVec4& bgMau, const ImVec4& textMau) {
     const float fullWidth = txtSize.x + padX * 2.0f + dotSpace;
     ImVec2 badgeSize(RongVua(fullWidth), std::max(24.0f, txtSize.y + padY * 2.0f));
 
+    // LÝ DO CHỌN: Căn giữa cả viên trạng thái trong bảng, không đổi badge ở thẻ ngoài bảng.
+    if (ImGui::TableGetColumnCount() > 0) {
+        CanGiuaHang(badgeSize.y);
+        CanGiuaCot(badgeSize.x);
+    }
     ImVec2 p0 = ImGui::GetCursorScreenPos();
     ImVec2 p1 = ImVec2(p0.x + badgeSize.x, p0.y + badgeSize.y);
 

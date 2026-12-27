@@ -75,11 +75,11 @@ void TaoGiaiScreen::onEnter() {
 
     tableCols_ = {
         {u8"Mã giải", 90.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Tên giải đấu", 220.0f, ImGuiTableColumnFlags_None},
-        {u8"Lịch diễn ra", 190.0f, ImGuiTableColumnFlags_WidthFixed},
+        {u8"Tên giải đấu", 220.0f, ImGuiTableColumnFlags_None, 0.5f, true},
+        {u8"Lịch diễn ra", 190.0f, ImGuiTableColumnFlags_WidthFixed, 0.5f, true},
         {u8"Sân thi đấu", 110.0f, ImGuiTableColumnFlags_WidthFixed},
         {u8"Trạng thái", 130.0f, ImGuiTableColumnFlags_WidthFixed},
-        {u8"Phản hồi / Lý do từ chủ sân", 250.0f, ImGuiTableColumnFlags_WidthStretch}
+        {u8"Phản hồi / Lý do từ chủ sân", 250.0f, ImGuiTableColumnFlags_WidthStretch, 0.5f, true}
     };
 
     reloadViewModel();
@@ -275,7 +275,6 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
             tableState_,
             [](const Widgets::TableRow& row, int col) {
                 if (col == 4) {
-                    Widgets::CanGiuaHang(24);
                     // Cột trạng thái
                     const std::string& tt = row.oDuLieu[4];
                     if (tt == u8"Chờ duyệt") {
@@ -293,15 +292,15 @@ void TaoGiaiScreen::renderBangTheoDoiTrangThai() {
                     // Lý do phản hồi từ chủ sân
                     if (row.oDuLieu[4] == u8"Bị từ chối") {
                         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::RedDanger);
-                        ImGui::TextWrapped(u8"%s", row.oDuLieu[5].c_str());
+                        Widgets::TextCell(row.oDuLieu[5].c_str(), 0.5f, true);
                         ImGui::PopStyleColor();
                     } else {
                         ImGui::PushStyleColor(ImGuiCol_Text, GUI::Theme::Colors::DarkText);
-                        ImGui::TextWrapped(u8"%s", row.oDuLieu[5].c_str());
+                        Widgets::TextCell(row.oDuLieu[5].c_str(), 0.5f, true);
                         ImGui::PopStyleColor();
                     }
                 } else if (col == 1 || col == 2) {
-                    ImGui::TextWrapped("%s", row.oDuLieu[col].c_str());
+                    Widgets::TextCell(row.oDuLieu[col].c_str(), 0.5f, true);
                 } else {
                     Widgets::TextCell(row.oDuLieu[col].c_str());
                 }
