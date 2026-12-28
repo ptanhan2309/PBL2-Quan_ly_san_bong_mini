@@ -19,7 +19,19 @@ int main() {
     LinkedList<VenueFieldRecord> oldFields, fields;
     LinkedList<VenueBookingRecord> oldBookings, bookings;
     check(repo.loadFields(oldFields, err)); check(repo.loadBookings(oldBookings, err));
-    for (auto* n = oldFields.get_head(); n; n = n->next) assert(n->data.facilityKey() == n->data.ownerId);
+    LinkedList<VenueFacilityRecord> facilities;
+    check(repo.loadFacilities(facilities, err));
+
+    for (auto* n = oldFields.get_head(); n; n = n->next) {
+        const auto& field = n->data;
+
+        assert(facilities.findIf(
+            [&](const VenueFacilityRecord& facility) {
+                return facility.facilityKey() == field.facilityKey()
+                    && facility.ownerId == field.ownerId;
+            }
+        ) != nullptr);
+    }
 
     VenueFacilityRecord f;
     f.name = "Cơ sở mới 1"; f.address = "Đà Nẵng"; f.phone = "0901234567";
